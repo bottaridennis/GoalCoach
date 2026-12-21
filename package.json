@@ -2,15 +2,27 @@
   "name": "goalcoach",
   "version": "0.1.0",
   "description": "Gestione squadre, giocatori, infortuni e valutazioni",
-  "main": "main.js",
   "scripts": {
-    "start": "electron ."
+    "dev": "vite --port 3000",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 3000",
+    "lint": "eslint .",
+    "check:rls": "node --env-file=.env scripts/check-rls.mjs",
+    "check:mapping": "node scripts/check-mapping.ts"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.0.0",
-    "@fontsource/barlow-condensed": "^5.0.0"
+    "@fontsource/barlow-condensed": "^5.0.0",
+    "@supabase/supabase-js": "^2.120.1"
   },
   "devDependencies": {
-    "electron": "^33.0.0"
-  }
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.5"
+  },
+  "type": "module"
 }

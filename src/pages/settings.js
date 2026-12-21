@@ -247,8 +247,18 @@
 
   /* ---------- Dati ---------- */
   function dataTab() {
-    const d = S.data;
-    return `<p class="muted intro">I dati sono salvati solo su questo dispositivo. Esporta un backup regolarmente per non perderli e per trasferirli su un altro dispositivo.</p>
+    const d = S.data, sync = GC.sync?.status();
+    const syncText = { synced: 'Tutte le modifiche sono salvate online.', syncing: 'Salvataggio in corso…', loading: 'Caricamento dei dati…',
+      pending: 'Ci sono modifiche in attesa di essere salvate online.', offline: 'Sei offline: le modifiche restano su questo dispositivo e partono appena torna la connessione.',
+      error: `Ultimo salvataggio non riuscito: ${esc(GC.sync?.error() || '')}. Riproverò automaticamente.` }[sync] || '';
+    return `<section class="account">
+        <div><p class="account-label">Account</p><p class="account-email">${esc(GC.auth?.email || '')}</p><p class="muted small">${syncText}</p></div>
+        <div class="account-actions">
+          ${sync === 'error' || sync === 'pending' ? `<button class="btn btn-ghost" data-sync>Salva ora</button>` : ''}
+          <button class="btn btn-ghost" data-logout>Esci</button>
+        </div>
+      </section>
+      <p class="muted intro">I dati sono salvati nel tuo account e restano disponibili offline su questo dispositivo. Il backup è una copia in un file, utile da archiviare o da reimportare.</p>
       <div class="tiles">
         <div class="tile"><strong>${d.players.length}</strong><span>giocatori</span></div>
         <div class="tile"><strong>${d.evaluations.length}</strong><span>valutazioni</span></div>
@@ -298,6 +308,11 @@
         if (ds.rup) return move(S.data.roles, +ds.rup, -1);
         if (ds.rdown) return move(S.data.roles, +ds.rdown, 1);
         if (ds.rdel) { S.data.roles.splice(+ds.rdel, 1); S.save(); return U.toast('Ruolo eliminato'); }
+        if ('logout' in ds) {
+          if (GC.sync.status() !== 'synced' && !(await U.confirm('Alcune modifiche non sono ancora salvate online e andranno perse uscendo. Uscire comunque?', 'Esci'))) return;
+          await GC.sync.signOut(); return;
+        }
+        if ('sync' in ds) { if (await GC.sync.flush()) U.toast('Modifiche salvate online'); return; }
         if ('export' in ds) { U.download(`goalcoach_backup_${U.today()}.json`, JSON.stringify(S.data, null, 2), 'application/json'); return U.toast('Backup esportato'); }
         if ('demo' in ds) { S.loadDemo(); return U.toast('Dati di esempio caricati'); }
         if ('reset' in ds) {
@@ -337,3 +352,6 @@
     }
   };
 })();
+
+// Aggiorna il riquadro Account quando cambia lo stato del salvataggio online.
+document.addEventListener('gc:sync', () => { if (document.querySelector('.account')) window.GC.refresh(); });

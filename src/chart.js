@@ -66,7 +66,7 @@
       const pts = s.values.map((v, i) => v == null ? null : pt(i, v));
       const poly = pts.map((p, i) => (p || pt(i, 0)).join(',')).join(' ');
       return `<g style="--c:${col}"><polygon class="r-area" points="${poly}"/>` +
-        pts.map((p, i) => p ? `<circle class="r-dot" cx="${p[0]}" cy="${p[1]}" r="4"/>` : '').join('') + '</g>';
+        pts.map(p => p ? `<circle class="r-dot" cx="${p[0]}" cy="${p[1]}" r="4"/>` : '').join('') + '</g>';
     }).join('');
     const hits = series.map(s => s.values.map((v, i) => {
       if (v == null) return ''; const [x, y] = pt(i, v);

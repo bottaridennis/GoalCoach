@@ -74,7 +74,7 @@
       if (typeof err === 'string') { box.textContent = err; box.hidden = false; return; }
       close();
     });
-    onMount && onMount(form);
+    onMount?.(form);
     dlg.showModal();
     const first = form.querySelector('.sheet-body input, .sheet-body select, .sheet-body textarea');
     if (first && window.matchMedia('(pointer: fine)').matches) first.focus();
@@ -136,7 +136,6 @@
       case 'player': input = `<select ${nm}>${playerOptions(val)}</select>`; break;
       case 'test': input = `<select ${nm}>${options(S.data.tests.map(t => [t.id, `${t.name} (${t.unit})`]), val, 'Seleziona test…')}</select>`; break;
       case 'roles': {
-        wide = true;
         const sel = Array.isArray(val) ? val : [];
         const all = [...S.data.roles, ...sel.filter(r => !S.data.roles.includes(r))];
         return `<fieldset class="field span-2"><legend>${esc(f.label)}${req}</legend><div class="chip-select">` +

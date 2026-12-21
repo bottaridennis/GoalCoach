@@ -667,3 +667,39 @@ p.tc-result { margin-top: 8px; }
 .photo-preview img { width: 100%; height: 100%; object-fit: cover; }
 .photo-edit .row-gap { justify-content: flex-start; }
 .photo-edit label.btn { cursor: pointer; }
+
+/* ---------- Accesso e stato del salvataggio online ---------- */
+body.is-auth .nav, body.is-auth .topbar { display: none; }
+body.is-auth .app { display: block; }
+body.is-auth #view { max-width: 460px; margin: 0 auto; padding: calc(40px + env(safe-area-inset-top, 0px)) 20px 40px; }
+.login .home-brand { margin-bottom: 40px; }
+.login .home-title { margin-bottom: 10px; }
+.login-text { font-size: 1.05rem; line-height: 1.5; margin: 0 0 24px; color: var(--ink-2); }
+.login-text strong { color: var(--ink); overflow-wrap: anywhere; }
+.login-form { display: flex; flex-direction: column; gap: 8px; }
+.login-form .field-label { font-weight: 600; }
+.login-form input { font-size: 1.05rem; min-height: 48px; }
+.login-form .btn { margin-top: 12px; min-height: 48px; justify-content: center; }
+.form-error { margin: 2px 0 0; color: var(--red); font-weight: 600; font-size: .92rem; }
+.login-wait { margin-top: 24px; }
+
+.title-meta { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
+.sync-status { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; color: var(--ink-3); white-space: nowrap; }
+.sync-status:empty { display: none; }
+.sync-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--turf); flex: none; }
+.sync-status[data-state="syncing"]::before, .sync-status[data-state="loading"]::before, .sync-status[data-state="pending"]::before { background: var(--ink-3); }
+.sync-status[data-state="offline"] { color: var(--amber); }
+.sync-status[data-state="offline"]::before { background: var(--amber); }
+.sync-status[data-state="error"] { color: var(--red); font-weight: 600; }
+.sync-status[data-state="error"]::before { background: var(--red); }
+/* Quando è tutto salvato lo stato resta discreto: su mobile si mostra solo se c'è qualcosa da sapere. */
+@media (max-width: 639px) { .sync-status[data-state="synced"] { display: none; } }
+
+.account {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px;
+  padding: 14px 16px; margin-bottom: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card);
+}
+.account p { margin: 0; }
+.account-label { font-size: .82rem; color: var(--ink-2); font-weight: 600; }
+.account-email { font-weight: 600; font-size: 1.05rem; overflow-wrap: anywhere; }
+.account-actions { display: flex; gap: 8px; }
