@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14213D">
+  <title>GoalCoach</title>
+  <link rel="stylesheet" href="../node_modules/@fontsource/barlow/400.css">
+  <link rel="stylesheet" href="../node_modules/@fontsource/barlow/500.css">
+  <link rel="stylesheet" href="../node_modules/@fontsource/barlow/600.css">
+  <link rel="stylesheet" href="../node_modules/@fontsource/barlow-condensed/600.css">
+  <link rel="stylesheet" href="../node_modules/@fontsource/barlow-condensed/700.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <nav class="nav" aria-label="Sezioni">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>GoalCoach</span></div>
+      <ul id="nav-list"></ul>
+    </nav>
+    <div class="main">
+      <header class="topbar">
+        <div class="title-wrap">
+          <a id="team-switch" class="team-switch" href="#/home" title="Cambia squadra" hidden></a>
+          <h1 id="page-title"></h1>
+        </div>
+        <div id="page-actions" class="topbar-actions"></div>
+      </header>
+      <main id="view" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <dialog id="sheet" class="sheet"></dialog>
+  <dialog id="confirm" class="sheet sheet-sm"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="store.js"></script>
+  <script src="ui.js"></script>
+  <script src="chart.js"></script>
+  <script src="pages/home.js"></script>
+  <script src="pages/players.js"></script>
+  <script src="pages/player.js"></script>
+  <script src="pages/evaluations.js"></script>
+  <script src="pages/injuries.js"></script>
+  <script src="pages/report.js"></script>
+  <script src="pages/settings.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

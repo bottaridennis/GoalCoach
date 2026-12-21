@@ -1,0 +1,98 @@
+/* Grafico a linea singola serie (andamento di un test nel tempo) con tooltip su hover/tap/focus. */
+(function () {
+  const GC = (window.GC = window.GC || {});
+  const { esc, fmtDate, fmtNum } = GC.ui;
+
+  function niceTicks(min, max, count = 4) {
+    const span = max - min || Math.abs(max) || 1;
+    const step0 = span / count, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+    const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= step0);
+    const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step;
+    const ticks = []; for (let v = lo; v <= hi + step / 2; v += step) ticks.push(+v.toFixed(10));
+    return ticks;
+  }
+
+  function lineChart(points, test) {
+    if (!points.length) return '';
+    const narrow = window.innerWidth < 640;
+    const W = narrow ? 340 : 560, H = narrow ? 190 : 200, L = 44, R = 16, T = 14, B = 28;
+    const dec = test.decimals ?? 1;
+    const xs = points.map(p => new Date(p.date).getTime());
+    const vs = points.map(p => p.value);
+    let vmin = Math.min(...vs), vmax = Math.max(...vs);
+    if (vmin === vmax) { vmin -= Math.abs(vmin) * 0.1 || 1; vmax += Math.abs(vmax) * 0.1 || 1; }
+    const ticks = niceTicks(vmin, vmax);
+    const y0 = ticks[0], y1 = ticks[ticks.length - 1];
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    const sx = t => x1 === x0 ? (L + (W - R)) / 2 : L + (t - x0) / (x1 - x0) * (W - L - R);
+    const sy = v => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
+    const pts = points.map((p, i) => ({ ...p, x: sx(xs[i]), y: sy(p.value) }));
+
+    const grid = ticks.map(t => `<line class="grid" x1="${L}" x2="${W - R}" y1="${sy(t)}" y2="${sy(t)}"/>
+      <text class="tick" x="${L - 8}" y="${sy(t)}" text-anchor="end" dominant-baseline="middle">${fmtNum(t, Math.min(dec, 2))}</text>`).join('');
+    const first = pts[0], last = pts[pts.length - 1];
+    const xlab = `<text class="tick" x="${first.x}" y="${H - 6}" text-anchor="${pts.length > 1 ? 'start' : 'middle'}">${fmtDate(first.date)}</text>` +
+      (pts.length > 1 ? `<text class="tick" x="${last.x}" y="${H - 6}" text-anchor="end">${fmtDate(last.date)}</text>` : '');
+    const path = pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('');
+    const dots = pts.map(p => `<circle class="dot" cx="${p.x}" cy="${p.y}" r="4"/>`).join('');
+    const hits = pts.map(p => `<circle class="hit" cx="${p.x}" cy="${p.y}" r="16" tabindex="0"
+      data-tip="${esc(fmtDate(p.date))}: ${esc(fmtNum(p.value, dec))} ${esc(test.unit)}"
+      aria-label="${esc(fmtDate(p.date))}, ${esc(fmtNum(p.value, dec))} ${esc(test.unit)}"/>`).join('');
+    const lastLbl = `<text class="direct" x="${Math.min(last.x, W - R)}" y="${last.y - 12}" text-anchor="end">${fmtNum(last.value, dec)} ${esc(test.unit)}</text>`;
+
+    return `<div class="chart" data-chart>
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Andamento ${esc(test.name)}">
+        ${grid}${xlab}<path class="line" d="${path}"/>${dots}${lastLbl}${hits}
+      </svg><div class="chart-tip" hidden></div></div>`;
+  }
+
+  /* Radar: assi con scala 0..max, fino a 2 serie (colori validati per daltonismo). */
+  const SERIES = ['#2A62B8', '#D4761E'];
+  function radar(axes, series, { max = 10, fmt = v => fmtNum(v, 1) } = {}) {
+    const n = axes.length; if (n < 3) return '<p class="muted">Servono almeno 3 voci per il radar.</p>';
+    const narrow = window.innerWidth < 640;
+    const W = narrow ? 340 : 460, H = narrow ? 300 : 400, cx = W / 2, cy = H / 2 + 4, R = narrow ? 92 : 130;
+    const pt = (i, v) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n, r = R * Math.max(0, Math.min(1, v / max)); return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+    const rings = [0.25, 0.5, 0.75, 1].map(k => `<polygon class="r-ring" points="${axes.map((_, i) => pt(i, k * max).join(',')).join(' ')}"/>`).join('');
+    const spokes = axes.map((_, i) => { const [x, y] = pt(i, max); return `<line class="r-spoke" x1="${cx}" y1="${cy}" x2="${x}" y2="${y}"/>`; }).join('');
+    const scale = [0.5].map(k => `<text class="tick" x="${cx + 4}" y="${cy - R * k + 4}">${fmt(k * max)}</text>`).join('');
+    const labels = axes.map((a, i) => {
+      const [x, y] = pt(i, max * 1.13), dx = x - cx;
+      const anchor = Math.abs(dx) < 8 ? 'middle' : dx > 0 ? 'start' : 'end';
+      return `<text class="r-label" x="${x}" y="${y}" text-anchor="${anchor}" dominant-baseline="middle">${esc(a)}</text>`;
+    }).join('');
+    const shapes = series.map((s, k) => {
+      const col = SERIES[k];
+      const pts = s.values.map((v, i) => v == null ? null : pt(i, v));
+      const poly = pts.map((p, i) => (p || pt(i, 0)).join(',')).join(' ');
+      return `<g style="--c:${col}"><polygon class="r-area" points="${poly}"/>` +
+        pts.map((p, i) => p ? `<circle class="r-dot" cx="${p[0]}" cy="${p[1]}" r="4"/>` : '').join('') + '</g>';
+    }).join('');
+    const hits = series.map(s => s.values.map((v, i) => {
+      if (v == null) return ''; const [x, y] = pt(i, v);
+      return `<circle class="hit" cx="${x}" cy="${y}" r="12" tabindex="0" data-tip="${esc(s.name)}, ${esc(axes[i])}: ${esc(fmt(v))}" aria-label="${esc(s.name)}, ${esc(axes[i])}: ${esc(fmt(v))}"/>`;
+    }).join('')).join('');
+    const legend = series.length > 1 ? `<ul class="legend">${series.map((s, k) => `<li><span class="sw" style="background:${SERIES[k]}"></span>${esc(s.name)}</li>`).join('')}</ul>` : '';
+    return `${legend}<div class="chart radar" data-chart><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Radar ${series.map(s => esc(s.name)).join(' e ')}">
+      ${rings}${spokes}${scale}${shapes}${labels}${hits}</svg><div class="chart-tip" hidden></div></div>`;
+  }
+
+  // Delegazione eventi tooltip: una sola volta per documento.
+  function bindTips(root) {
+    const show = el => {
+      const wrap = el.closest('[data-chart]'), tip = wrap.querySelector('.chart-tip');
+      const r = wrap.getBoundingClientRect(), c = el.getBoundingClientRect();
+      tip.textContent = el.dataset.tip; tip.hidden = false;
+      const x = c.left + c.width / 2 - r.left;
+      tip.style.left = Math.max(60, Math.min(r.width - 60, x)) + 'px';
+      tip.style.top = (c.top - r.top - 4) + 'px';
+    };
+    const hide = el => { const t = el.closest('[data-chart]')?.querySelector('.chart-tip'); if (t) t.hidden = true; };
+    root.addEventListener('pointerover', e => { if (e.target.matches?.('.hit')) show(e.target); });
+    root.addEventListener('pointerout', e => { if (e.target.matches?.('.hit')) hide(e.target); });
+    root.addEventListener('focusin', e => { if (e.target.matches?.('.hit')) show(e.target); });
+    root.addEventListener('focusout', e => { if (e.target.matches?.('.hit')) hide(e.target); });
+  }
+
+  GC.chart = { lineChart, radar, bindTips, SERIES };
+})();

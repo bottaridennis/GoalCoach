@@ -1,0 +1,7 @@
+node_modules/
+dist/
+out/
+# Variabili d'ambiente locali: contengono URL e chiave del progetto Supabase
+.env
+.env.*
+!.env.example

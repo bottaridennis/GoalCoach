@@ -1,0 +1,16 @@
+{
+  "name": "goalcoach",
+  "version": "0.1.0",
+  "description": "Gestione squadre, giocatori, infortuni e valutazioni",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "dependencies": {
+    "@fontsource/barlow": "^5.0.0",
+    "@fontsource/barlow-condensed": "^5.0.0"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0"
+  }
+}
