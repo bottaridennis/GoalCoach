@@ -66,7 +66,7 @@
       const pts = s.values.map((v, i) => v == null ? null : pt(i, v));
       const poly = pts.map((p, i) => (p || pt(i, 0)).join(',')).join(' ');
       return `<g style="--c:${col}"><polygon class="r-area" points="${poly}"/>` +
-        pts.map((p, i) => p ? `<circle class="r-dot" cx="${p[0]}" cy="${p[1]}" r="4"/>` : '').join('') + '</g>';
+        pts.map(p => p ? `<circle class="r-dot" cx="${p[0]}" cy="${p[1]}" r="4"/>` : '').join('') + '</g>';
     }).join('');
     const hits = series.map(s => s.values.map((v, i) => {
       if (v == null) return ''; const [x, y] = pt(i, v);
@@ -75,6 +75,47 @@
     const legend = series.length > 1 ? `<ul class="legend">${series.map((s, k) => `<li><span class="sw" style="background:${SERIES[k]}"></span>${esc(s.name)}</li>`).join('')}</ul>` : '';
     return `${legend}<div class="chart radar" data-chart><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Radar ${series.map(s => esc(s.name)).join(' e ')}">
       ${rings}${spokes}${scale}${shapes}${labels}${hits}</svg><div class="chart-tip" hidden></div></div>`;
+  }
+
+  /* Grafico a torta (ad anello) per la composizione di un totale.
+   * Colori categorici validati per daltonismo anche tra prima e ultima fetta, che sull'anello si toccano.
+   * Oltre 5 voci le prime 4 restano a colori e le altre confluiscono in "Altre" (grigio). Nome, valore e percentuale stanno nella legenda,
+   * quindi l'identità non è mai affidata al solo colore. */
+  const PIE = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac'];
+  const PIE_OTHER = '#c3c9d4';
+  function pie(entries, { unit = '', unitOne = unit, total: totalLabel = 'totale' } = {}) {
+    let e = entries.filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    if (e.length > PIE.length) {
+      const keep = PIE.length - 1, tail = e.slice(keep);
+      e = [...e.slice(0, keep), [`Altre (${tail.length})`, tail.reduce((a, [, v]) => a + v, 0), true, tail.map(([k, v]) => `${k} ${v}`).join(', ')]];
+    }
+    const sum = e.reduce((a, [, v]) => a + v, 0);
+    const color = (i, other) => other ? PIE_OTHER : PIE[i];
+    const pct = v => fmtNum(v / sum * 100, 0) + '%';
+    const lbl = v => `${v} ${v === 1 ? unitOne : unit}`.trim();
+    const S = 220, C = S / 2, R = 104, r = 66;
+    const pt = (a, rad) => [C + rad * Math.sin(a), C - rad * Math.cos(a)].map(n => n.toFixed(2)).join(' ');
+    let a0 = 0;
+    const slices = e.map(([k, v, other, detail], i) => {
+      const a1 = a0 + v / sum * Math.PI * 2, big = a1 - a0 > Math.PI ? 1 : 0;
+      // Una sola voce: anello intero (un arco da 360° non si disegna).
+      const d = e.length === 1
+        ? `M ${C} ${C - R} A ${R} ${R} 0 1 1 ${C - .01} ${C - R} Z M ${C} ${C - r} A ${r} ${r} 0 1 0 ${C + .01} ${C - r} Z`
+        : `M ${pt(a0, R)} A ${R} ${R} 0 ${big} 1 ${pt(a1, R)} L ${pt(a1, r)} A ${r} ${r} 0 ${big} 0 ${pt(a0, r)} Z`;
+      a0 = a1;
+      return `<path class="hit pie-slice" d="${d}" style="fill:${color(i, other)}" fill-rule="evenodd" tabindex="0" data-tip="${esc(k)}: ${lbl(v)} (${pct(v)})${detail ? ` · ${esc(detail)}` : ''}"><title>${esc(k)}: ${lbl(v)} (${pct(v)})</title></path>`;
+    }).join('');
+    return `<div class="pie-wrap">
+      <div class="chart pie" data-chart>
+        <svg viewBox="0 0 ${S} ${S}" role="img" aria-label="Grafico a torta: ${e.map(([k, v]) => `${esc(k)} ${pct(v)}`).join(', ')}">
+          ${slices}
+          <text class="pie-total" x="${C}" y="${C + 4}" text-anchor="middle">${sum}</text>
+          <text class="pie-total-label" x="${C}" y="${C + 24}" text-anchor="middle">${esc(totalLabel)}</text>
+        </svg>
+        <div class="chart-tip" hidden></div>
+      </div>
+      <ul class="pie-legend">${e.map(([k, v, other], i) => `<li><span class="sw" style="background:${color(i, other)}"></span><span class="pl-name">${esc(k)}${other ? `<small>${esc(e[i][3])}</small>` : ''}</span><span class="num">${v}</span><span class="pl-pct">${pct(v)}</span></li>`).join('')}</ul>
+    </div>`;
   }
 
   // Delegazione eventi tooltip: una sola volta per documento.
@@ -94,5 +135,5 @@
     root.addEventListener('focusout', e => { if (e.target.matches?.('.hit')) hide(e.target); });
   }
 
-  GC.chart = { lineChart, radar, bindTips, SERIES };
+  GC.chart = { lineChart, radar, pie, bindTips, SERIES };
 })();

@@ -26,7 +26,12 @@
   let lastKey = null;
 
   function render() {
-    const { r, params } = parse(), page = GC.pages[r];
+    let { r, params } = parse(), page = GC.pages[r];
+    // Senza accesso non si mostra nulla dei dati: solo la pagina di login.
+    const signedIn = GC.auth?.state === 'in';
+    document.body.classList.toggle('is-auth', !signedIn);
+    if (!signedIn) { r = 'login'; params = []; page = GC.pages.login; }
+    else if (r === 'login') { history.replaceState(null, '', '#/home'); return render(); }
     // Ogni sezione lavora su una squadra: senza squadra scelta si torna alla homepage.
     if (!page.noTeam && r !== 'settings' && !GC.store.team(GC.teamId)) {
       history.replaceState(null, '', '#/home');

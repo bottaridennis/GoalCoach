@@ -35,7 +35,7 @@
       `<div class="row-gap"><button class="btn btn-primary" data-new>${icon('plus')}Nuovo giocatore</button><button class="btn btn-ghost" data-demo>Carica dati di esempio</button></div>`);
     if (!ps.length) return U.empty('Nessun risultato', 'Nessun giocatore corrisponde ai filtri.');
     const groups = S.data.teams.map(t => [t, ps.filter(p => p.teamId === t.id)]).filter(([, l]) => l.length);
-    return groups.map(([t, l]) => `<section class="group"><h2 class="group-title">Rosa <span class="count">${l.length}</span></h2>
+    return groups.map(([_t, l]) => `<section class="group"><h2 class="group-title">Rosa <span class="count">${l.length}</span></h2>
       <div class="card-grid">${l.map(card).join('')}</div></section>`).join('');
   }
 

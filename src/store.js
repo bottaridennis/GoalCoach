@@ -1,9 +1,9 @@
-/* Archivio dati: tutto in localStorage (persistente nella cartella utente di Electron). */
+/* Archivio dati in memoria usato dall'interfaccia.
+ * La persistenza (copia offline e database Supabase) è gestita da sync.ts tramite GC.sync. */
 (function () {
   const GC = (window.GC = window.GC || {});
-  const KEY = 'goalcoach.data.v1';
 
-  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const uid = () => crypto.randomUUID();
   const f = (key, label, type, extra = {}) => ({ key, label, type, enabled: true, builtin: true, ...extra });
 
   function defaults() {
@@ -68,14 +68,6 @@
     };
   }
 
-  function load() {
-    try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) return migrate(JSON.parse(raw));
-    } catch (e) { console.error('Dati non leggibili, ripristino i predefiniti', e); }
-    return defaults();
-  }
-
   // Aggiunge eventuali chiavi mancanti (es. dopo un import da versione precedente).
   function migrate(d) {
     const base = defaults();
@@ -89,14 +81,18 @@
   }
 
   const store = {
-    data: load(),
+    // Vuoto finché l'utente non ha fatto l'accesso: i dati arrivano da sync.ts.
+    data: defaults(),
     uid,
+    defaults,
+    migrate,
     save() {
-      try { localStorage.setItem(KEY, JSON.stringify(this.data)); }
-      catch (e) {
-        GC.ui.toast('Memoria piena: modifica non salvata. Esporta un backup e rimuovi qualche foto.');
-        throw e;
-      }
+      GC.sync?.changed();
+      document.dispatchEvent(new CustomEvent('gc:change'));
+    },
+    // Sostituisce i dati senza considerarli una modifica locale (lettura dal server o dalla cache).
+    setData(d) {
+      this.data = migrate(d);
       document.dispatchEvent(new CustomEvent('gc:change'));
     },
     replace(d) { this.data = migrate(d); this.save(); },
