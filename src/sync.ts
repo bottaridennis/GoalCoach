@@ -195,8 +195,15 @@ GC.sync = {
   error: () => lastError,
   flush,
   async refresh() { if (userId && navigator.onLine && !pendingCount()) { try { await pull(); } catch (e) { console.error(e); } } },
+  // Link via email: solo per account già esistenti, non crea nuovi utenti.
   async signIn(email: string) {
-    return supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectUrl(), shouldCreateUser: true } });
+    return supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectUrl(), shouldCreateUser: false } });
+  },
+  async signInWithPassword(email: string, password: string) {
+    return supabase.auth.signInWithPassword({ email, password });
+  },
+  async setPassword(password: string) {
+    return supabase.auth.updateUser({ password });
   },
   async signOut() {
     if (userId && pendingCount() && navigator.onLine) await flush();
