@@ -1,6 +1,6 @@
 (function () {
   const GC = window.GC, S = GC.store, U = GC.ui, { esc, icon, fmtNum } = U;
-  const state = { view: 'test', team: 'all', from: '', to: '', testId: '', playerId: '' };
+  const state = { view: 'test', team: 'all', from: '', to: '', testId: '', playerId: '', pieBy: 'type', pieMeasure: 'count' };
 
   const inTeam = pid => S.player(pid)?.teamId === GC.teamId;
   const inPeriod = d => (!state.from || d >= state.from) && (!state.to || d <= state.to);
@@ -111,10 +111,31 @@
   function injuryView() {
     const list = S.data.injuries.filter(i => inTeam(i.playerId) && inPeriod(i.date));
     if (!list.length) return U.empty('Nessun infortunio', 'Nessun infortunio nel periodo e nella squadra selezionati.');
-    const count = k => list.reduce((m, i) => m.set(i[k] || 'Non specificato', (m.get(i[k] || 'Non specificato') || 0) + 1), new Map());
+    const lost = i => Math.max(0, U.daysBetween(i.date, S.isActiveInjury(i) ? U.today() : i.returnDate));
     const days = new Map();
-    list.forEach(i => { const d = Math.max(0, U.daysBetween(i.date, S.isActiveInjury(i) ? U.today() : i.returnDate)); days.set(S.playerName(i.playerId), (days.get(S.playerName(i.playerId)) || 0) + d); });
-    return `<div class="report-grid">${barList('Per tipo', count('type'))}${barList('Per zona del corpo', count('bodyPart'))}${barList('Giorni persi per giocatore', days)}</div>`;
+    list.forEach(i => days.set(S.playerName(i.playerId), (days.get(S.playerName(i.playerId)) || 0) + lost(i)));
+
+    // Grafico a torta: come si dividono gli infortuni (o i giorni persi) per la voce scelta.
+    const keyOf = {
+      type: i => i.type, bodyPart: i => i.bodyPart, severity: i => i.severity,
+      status: i => S.isActiveInjury(i) ? 'In corso' : 'Rientrati', player: i => S.playerName(i.playerId)
+    }[state.pieBy];
+    const byDays = state.pieMeasure === 'days';
+    const groups = list.reduce((m, i) => { const k = keyOf(i) || 'Non specificato'; return m.set(k, (m.get(k) || 0) + (byDays ? lost(i) : 1)); }, new Map());
+    const seg = (name, opts, cur) => `<div class="segmented sub" role="tablist">${opts.map(([k, l]) => `<button role="tab" aria-selected="${cur === k}" data-${name}="${k}">${l}</button>`).join('')}</div>`;
+    const pieCard = `<article class="report-card pie-card">
+      <header><h3>${byDays ? 'Giorni persi' : 'Infortuni'} per ${{ type: 'tipo', bodyPart: 'zona del corpo', severity: 'gravità', status: 'stato', player: 'giocatore' }[state.pieBy]}</h3></header>
+      <div class="pie-controls">
+        ${seg('pie-by', [['type', 'Tipo'], ['bodyPart', 'Zona'], ['severity', 'Gravità'], ['status', 'Stato'], ['player', 'Giocatore']], state.pieBy)}
+        <label class="inline-field"><span>Conta</span><select data-pie-measure>
+          <option value="count"${byDays ? '' : ' selected'}>Numero di infortuni</option>
+          <option value="days"${byDays ? ' selected' : ''}>Giorni persi</option></select></label>
+      </div>
+      ${[...groups.values()].some(v => v > 0)
+        ? GC.chart.pie([...groups], byDays ? { unit: 'giorni', unitOne: 'giorno', total: 'giorni persi' } : { unit: 'infortuni', unitOne: 'infortunio', total: list.length === 1 ? 'infortunio' : 'infortuni' })
+        : '<p class="muted">Nessun giorno perso nel periodo selezionato.</p>'}
+    </article>`;
+    return `<div class="report-grid">${pieCard}${barList('Giorni persi per giocatore', days)}</div>`;
   }
 
   /* ---------- Confronto radar ---------- */
@@ -208,6 +229,8 @@
       view.querySelectorAll('[data-f]').forEach(s => s.addEventListener('change', () => { state[s.dataset.f] = s.value; GC.refresh(); }));
       view.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { state.view = b.dataset.view; GC.refresh(); }));
       view.querySelectorAll('[data-player]').forEach(b => b.addEventListener('click', () => { state.view = 'player'; state.playerId = b.dataset.player; GC.refresh(); }));
+      view.querySelectorAll('[data-pie-by]').forEach(b => b.addEventListener('click', () => { state.pieBy = b.dataset.pieBy; GC.refresh(); }));
+      view.querySelector('[data-pie-measure]')?.addEventListener('change', e => { state.pieMeasure = e.target.value; GC.refresh(); });
       GC.chart.bindTips(view);
     },
     onAction(e) {

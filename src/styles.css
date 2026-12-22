@@ -703,3 +703,31 @@ body.is-auth #view { max-width: 460px; margin: 0 auto; padding: calc(40px + env(
 .account-label { font-size: .82rem; color: var(--ink-2); font-weight: 600; }
 .account-email { font-weight: 600; font-size: 1.05rem; overflow-wrap: anywhere; }
 .account-actions { display: flex; gap: 8px; }
+
+/* ---------- Report: grafico a torta infortuni ---------- */
+.pie-card { grid-column: 1 / -1; }
+.pie-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 14px; }
+.pie-controls .segmented { flex: 1 1 320px; }
+.pie-wrap { display: grid; gap: 18px; align-items: center; justify-items: center; }
+.chart.pie { position: relative; width: min(240px, 72vw); }
+.chart.pie svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart .pie-slice { stroke: var(--surface); stroke-width: 2; stroke-linejoin: round; cursor: pointer; transition: opacity .15s; }
+.chart.pie:hover .pie-slice:not(:hover) { opacity: .55; }
+.chart .pie-slice:focus-visible { stroke: var(--ink); stroke-width: 3; outline: none; }
+.pie-total { font: 700 40px var(--cond); fill: var(--ink); }
+.pie-total-label { font: 500 13px var(--font); fill: var(--ink-2); }
+.pie-legend { list-style: none; margin: 0; padding: 0; width: 100%; max-width: 420px; display: grid; gap: 2px; }
+.pie-legend li { display: grid; grid-template-columns: auto 1fr auto 3.5em; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line-2); font-size: .95rem; }
+.pie-legend li:last-child { border-bottom: 0; }
+.pie-legend .sw { width: 14px; height: 14px; margin: 0; }
+.pie-legend .pl-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pie-legend .num { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.pie-legend .pl-pct { color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: right; }
+@media (min-width: 640px) {
+  .pie-wrap { grid-template-columns: auto 1fr; justify-items: start; gap: 32px; }
+  .chart.pie { width: 240px; }
+}
+@media (prefers-reduced-motion: reduce) { .chart .pie-slice { transition: none; } }
+@media print { .pie-controls { display: none; } .chart.pie:hover .pie-slice { opacity: 1; } }
+.pie-controls select { width: auto; }
+.pie-legend .pl-name small { display: block; color: var(--ink-2); font-size: .82rem; white-space: normal; }
