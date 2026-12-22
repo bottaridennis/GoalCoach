@@ -731,3 +731,16 @@ body.is-auth #view { max-width: 460px; margin: 0 auto; padding: calc(40px + env(
 @media print { .pie-controls { display: none; } .chart.pie:hover .pie-slice { opacity: 1; } }
 .pie-controls select { width: auto; }
 .pie-legend .pl-name small { display: block; color: var(--ink-2); font-size: .82rem; white-space: normal; }
+
+/* ---------- Accesso con password ---------- */
+.login-alt { margin: 20px 0 0; color: var(--ink-2); line-height: 1.6; }
+.pw-wrap { position: relative; }
+.pw-wrap input { width: 100%; padding-right: 92px; }
+.pw-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); min-height: 40px; padding: 0 10px; font-size: .9rem; }
+.account-actions { flex-wrap: wrap; }
+.pw-form { flex: 1 1 100%; border-top: 1px solid var(--line-2); padding-top: 14px; display: grid; gap: 10px; }
+.pw-form p { margin: 0; }
+.pw-fields { display: grid; gap: 12px; }
+.pw-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+@media (min-width: 640px) { .pw-fields { grid-template-columns: 1fr 1fr; max-width: 620px; } }
+.login .home-title + .login-form { margin-top: 18px; }

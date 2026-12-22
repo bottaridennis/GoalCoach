@@ -255,8 +255,22 @@
         <div><p class="account-label">Account</p><p class="account-email">${esc(GC.auth?.email || '')}</p><p class="muted small">${syncText}</p></div>
         <div class="account-actions">
           ${sync === 'error' || sync === 'pending' ? `<button class="btn btn-ghost" data-sync>Salva ora</button>` : ''}
+          <button class="btn btn-ghost" data-pw-open aria-expanded="${!!state.pwOpen}" aria-controls="pw-form">Imposta password</button>
           <button class="btn btn-ghost" data-logout>Esci</button>
         </div>
+        ${state.pwOpen ? `<form id="pw-form" class="pw-form" novalidate>
+          <p class="muted small">Con una password entri con email e password, senza aspettare il link via email.</p>
+          <div class="pw-fields">
+            <div class="field"><label for="pw-new">Nuova password</label><input id="pw-new" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
+            <div class="field"><label for="pw-confirm">Ripeti la password</label><input id="pw-confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" required></div>
+          </div>
+          <p class="muted small">Almeno 8 caratteri.</p>
+          ${state.pwError ? `<p class="form-error" role="alert">${esc(state.pwError)}</p>` : ''}
+          <div class="pw-actions">
+            <button class="btn btn-ghost" type="button" data-pw-cancel>Annulla</button>
+            <button class="btn btn-primary" type="submit"${state.pwBusy ? ' disabled' : ''}>${icon('check')}${state.pwBusy ? 'Salvataggio…' : 'Salva password'}</button>
+          </div>
+        </form>` : ''}
       </section>
       <p class="muted intro">I dati sono salvati nel tuo account e restano disponibili offline su questo dispositivo. Il backup è una copia in un file, utile da archiviare o da reimportare.</p>
       <div class="tiles">
@@ -285,6 +299,23 @@
         ${tabs.map(([k, l]) => `<button role="tab" aria-selected="${state.tab === k}" data-tab="${k}">${l}</button>`).join('')}</div>
         <div class="settings-body">${body}</div>`;
 
+      view.addEventListener('submit', async e => {
+        if (e.target.id !== 'pw-form') return;
+        e.preventDefault();
+        const { password, confirm } = e.target.elements;
+        if (password.value.length < 8) { state.pwError = 'La password deve avere almeno 8 caratteri.'; return GC.refresh(); }
+        if (password.value !== confirm.value) { state.pwError = 'Le due password non coincidono.'; return GC.refresh(); }
+        if (!navigator.onLine) { state.pwError = 'Serve la connessione per cambiare la password.'; return GC.refresh(); }
+        state.pwBusy = true; state.pwError = ''; GC.refresh();
+        const { error } = await GC.sync.setPassword(password.value);
+        state.pwBusy = false;
+        if (error) state.pwError = /same|different/i.test(error.message) ? 'La nuova password deve essere diversa da quella attuale.'
+          : /weak|short|characters/i.test(error.message) ? 'Password troppo debole: usa più caratteri, numeri e simboli.'
+          : `Password non salvata: ${error.message}`;
+        else { state.pwOpen = false; U.toast('Password salvata'); }
+        GC.refresh();
+      });
+
       view.addEventListener('click', async e => {
         const b = e.target.closest('button, [data-tab]'); if (!b) return;
         const ds = b.dataset, F = S.data.fields[state.page];
@@ -308,6 +339,8 @@
         if (ds.rup) return move(S.data.roles, +ds.rup, -1);
         if (ds.rdown) return move(S.data.roles, +ds.rdown, 1);
         if (ds.rdel) { S.data.roles.splice(+ds.rdel, 1); S.save(); return U.toast('Ruolo eliminato'); }
+        if ('pwOpen' in ds) { state.pwOpen = !state.pwOpen; state.pwError = ''; GC.refresh(); if (state.pwOpen) view.querySelector('#pw-new')?.focus(); return; }
+        if ('pwCancel' in ds) { state.pwOpen = false; state.pwError = ''; return GC.refresh(); }
         if ('logout' in ds) {
           if (GC.sync.status() !== 'synced' && !(await U.confirm('Alcune modifiche non sono ancora salvate online e andranno perse uscendo. Uscire comunque?', 'Esci'))) return;
           await GC.sync.signOut(); return;
@@ -354,4 +387,5 @@
 })();
 
 // Aggiorna il riquadro Account quando cambia lo stato del salvataggio online.
-document.addEventListener('gc:sync', () => { if (document.querySelector('.account')) window.GC.refresh(); });
+// Non si aggiorna mentre il modulo della password è aperto, per non cancellare ciò che si sta scrivendo.
+document.addEventListener('gc:sync', () => { if (document.querySelector('.account') && !document.querySelector('#pw-form')) window.GC.refresh(); });
