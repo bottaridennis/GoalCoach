@@ -15,7 +15,7 @@ export function emptySnapshot(): Snapshot {
 const json = (v: unknown) => JSON.parse(JSON.stringify(v ?? {})) as NonNullable<Json>;
 const nul = <T>(v: T | '' | undefined): T | null => (v === undefined || v === '' ? null : v);
 
-export function toRows(d: Rec, uid: string): Record<TableName, Rec[]> {
+export function toRows(d: Rec, uid: string): Rows {
   const list = (k: string) => (d[k] as Rec[]) || [];
   return {
     settings: [{ user_id: uid, roles: (d.roles as string[]) || [], fields: json(d.fields) } satisfies TablesInsert<'settings'>],
@@ -98,3 +98,69 @@ export function snapshotOf(d: Rec, uid: string): Snapshot {
   return snap;
 }
 
+
+/* ---------- Unione con le modifiche di altri dispositivi ----------
+ * Confronto a tre vie per ogni riga: base = ultimo stato del server visto da questo dispositivo,
+ * local = dati attuali dell'app, remote = server adesso.
+ * - Riga cambiata (o eliminata) qui rispetto alla base: vince la versione locale, che verrà inviata.
+ * - Altrimenti vince il server: così arrivano aggiunte, modifiche ed eliminazioni fatte altrove.
+ * Poi si controllano i collegamenti: un genitore eliminato qui ma ancora usato da righe del server
+ * (es. una squadra a cui l'altro dispositivo ha aggiunto giocatori) viene ripristinato; le righe
+ * rimaste senza genitore (es. un test registrato qui per un giocatore eliminato altrove) vengono scartate. */
+export type Rows = Record<TableName, Rec[]>;
+export type MergeResult = { rows: Rows; restored: Partial<Record<TableName, number>>; dropped: Partial<Record<TableName, number>> };
+
+// figlio -> [colonna, tabella genitore]
+const LINKS: [TableName, string, TableName][] = [
+  ['players', 'team_id', 'teams'],
+  ['injuries', 'player_id', 'players'],
+  ['evaluations', 'player_id', 'players'],
+  ['evaluations', 'test_id', 'tests'],
+  ['ratings', 'player_id', 'players'],
+];
+
+export function mergeRows(base: Snapshot, local: Rows, remote: Rows): MergeResult {
+  const maps = {} as Record<TableName, Map<string, Rec>>;
+  const remoteMaps = {} as Record<TableName, Map<string, Rec>>;
+  for (const t of TABLES) {
+    const l = new Map(local[t].map(r => [keyOf(t, r), r]));
+    const r = new Map(remote[t].map(x => [keyOf(t, x), x]));
+    remoteMaps[t] = r;
+    const out = new Map<string, Rec>();
+    for (const k of new Set([...l.keys(), ...r.keys(), ...Object.keys(base[t])])) {
+      const lr = l.get(k), b = base[t][k];
+      const localChanged = lr ? JSON.stringify(lr) !== b : b !== undefined;
+      const pick = localChanged ? lr : r.get(k);
+      if (pick) out.set(k, pick);
+    }
+    maps[t] = out;
+  }
+
+  const restored: MergeResult['restored'] = {}, dropped: MergeResult['dropped'] = {};
+  const bump = (o: Partial<Record<TableName, number>>, t: TableName) => { o[t] = (o[t] || 0) + 1; };
+  // Prima si ripristinano i genitori ancora usati (giocatori, poi squadre e test, che i giocatori ripristinati possono usare).
+  for (const parent of ['players', 'teams', 'tests'] as TableName[]) {
+    for (const [child, col, p] of LINKS) {
+      if (p !== parent) continue;
+      for (const row of maps[child].values()) {
+        const id = String(row[col]);
+        if (!maps[parent].has(id) && remoteMaps[parent].has(id)) { maps[parent].set(id, remoteMaps[parent].get(id)!); bump(restored, parent); }
+      }
+    }
+  }
+  // Poi si scartano le righe il cui genitore non esiste più da nessuna parte (dai genitori ai figli).
+  for (const [child, col, parent] of LINKS) {
+    for (const [k, row] of maps[child]) {
+      if (!maps[parent].has(String(row[col]))) { maps[child].delete(k); bump(dropped, child); }
+    }
+  }
+
+  const rows = {} as Rows;
+  for (const t of TABLES) {
+    const list = [...maps[t].values()];
+    if ('position' in (list[0] || {})) list.sort((a, b) => Number(a.position) - Number(b.position));
+    else if ('date' in (list[0] || {})) list.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    rows[t] = list;
+  }
+  return { rows, restored, dropped };
+}
