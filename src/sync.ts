@@ -147,11 +147,12 @@ async function fetchAll(): Promise<ServerRows> {
     if (error) throw error;
     return data as unknown as ServerRows[T];
   };
-  const [settings, teams, tests, criteria, players, injuries, evaluations, ratings] = await Promise.all([
+  const [settings, teams, tests, criteria, players, injuries, evaluations, ratings, sessions, wellness, player_links] = await Promise.all([
     q('settings'), q('teams', 'position'), q('tests', 'position'), q('criteria', 'position'),
     q('players'), q('injuries', 'date'), q('evaluations', 'date'), q('ratings', 'date'),
+    q('sessions', 'date'), q('wellness'), q('player_links'),
   ]);
-  return { settings, teams, tests, criteria, players, injuries, evaluations, ratings };
+  return { settings, teams, tests, criteria, players, injuries, evaluations, ratings, sessions, wellness, player_links };
 }
 
 // Mentre si scrive in un modulo non si ridisegna la pagina, altrimenti si perderebbe il testo:
@@ -210,7 +211,8 @@ async function start(session: Session) {
   userId = session.user.id;
   GC.auth = { state: 'in', email: session.user.email };
   const cached = readCache();
-  if (cached) { snapshot = cached.snapshot || emptySnapshot(); S.setData(cached.data); }
+  // Le copie salvate da versioni precedenti non hanno le tabelle aggiunte dopo.
+  if (cached) { snapshot = { ...emptySnapshot(), ...(cached.snapshot || {}) }; S.setData(cached.data); }
   else { snapshot = emptySnapshot(); S.setData(S.defaults()); }
   setStatus(cached ? (pendingCount() ? 'pending' : 'synced') : 'loading');
   GC.refresh();

@@ -2,11 +2,13 @@
 import type { Json, Tables, TablesInsert } from './database.types';
 
 export type Rec = Record<string, unknown>;
-export type TableName = 'settings' | 'teams' | 'tests' | 'criteria' | 'players' | 'injuries' | 'evaluations' | 'ratings';
+export type TableName = 'settings' | 'teams' | 'tests' | 'criteria' | 'players' | 'injuries' | 'evaluations' | 'ratings'
+  | 'sessions' | 'wellness' | 'player_links';
 export type Snapshot = Record<TableName, Record<string, string>>;
 
 // Ordine di scrittura: prima i "genitori" (squadre, test) poi i "figli". Le cancellazioni al contrario.
-export const TABLES: TableName[] = ['settings', 'teams', 'tests', 'criteria', 'players', 'injuries', 'evaluations', 'ratings'];
+export const TABLES: TableName[] = ['settings', 'teams', 'tests', 'criteria', 'players', 'injuries', 'evaluations', 'ratings',
+  'sessions', 'wellness', 'player_links'];
 
 export function emptySnapshot(): Snapshot {
   return Object.fromEntries(TABLES.map(t => [t, {}])) as Snapshot;
@@ -18,10 +20,13 @@ const nul = <T>(v: T | '' | undefined): T | null => (v === undefined || v === ''
 export function toRows(d: Rec, uid: string): Rows {
   const list = (k: string) => (d[k] as Rec[]) || [];
   return {
-    settings: [{ user_id: uid, roles: (d.roles as string[]) || [], fields: json(d.fields) } satisfies TablesInsert<'settings'>],
+    settings: [{
+      user_id: uid, roles: (d.roles as string[]) || [], fields: json(d.fields),
+      club: json(d.club || {}), anamnesis: json(d.anamnesis || []),
+    } satisfies TablesInsert<'settings'>],
     teams: list('teams').map((t, i) => ({
       id: t.id as string, name: t.name as string, category: nul(t.category as string), season: nul(t.season as string),
-      staff: nul(t.staff as string), position: i,
+      staff: nul(t.staff as string), photo: nul(t.photo as string), position: i,
     } satisfies TablesInsert<'teams'>)),
     tests: list('tests').map((t, i) => ({
       id: t.id as string, name: t.name as string, unit: t.unit as string, category: nul(t.category as string),
@@ -54,12 +59,25 @@ export function toRows(d: Rec, uid: string): Rows {
     ratings: list('ratings').map(r => ({
       id: r.id as string, player_id: r.playerId as string, date: r.date as string, scores: json(r.scores), notes: nul(r.notes as string),
     } satisfies TablesInsert<'ratings'>)),
+    sessions: list('sessions').map(x => ({
+      id: x.id as string, team_id: x.teamId as string, date: x.date as string, kind: (x.kind as string) || 'Allenamento',
+      minutes: Number(x.minutes ?? 90), notes: nul(x.notes as string),
+    } satisfies TablesInsert<'sessions'>)),
+    wellness: list('wellness').map(w => ({
+      id: w.id as string, session_id: w.sessionId as string, player_id: w.playerId as string,
+      tqr: w.tqr == null || w.tqr === '' ? null : Number(w.tqr), rpe: w.rpe == null || w.rpe === '' ? null : Number(w.rpe),
+      minutes: w.minutes == null || w.minutes === '' ? null : Number(w.minutes), source: (w.source as string) || 'coach',
+    } satisfies TablesInsert<'wellness'>)),
+    player_links: list('playerLinks').map(l => ({
+      id: l.playerId as string, player_id: l.playerId as string, token: l.token as string,
+    } satisfies TablesInsert<'player_links'>)),
   };
 }
 
 export type ServerRows = {
   settings: Tables<'settings'>[]; teams: Tables<'teams'>[]; tests: Tables<'tests'>[]; criteria: Tables<'criteria'>[];
   players: Tables<'players'>[]; injuries: Tables<'injuries'>[]; evaluations: Tables<'evaluations'>[]; ratings: Tables<'ratings'>[];
+  sessions: Tables<'sessions'>[]; wellness: Tables<'wellness'>[]; player_links: Tables<'player_links'>[];
 };
 
 export function fromRows(r: ServerRows, base: Rec, migrate: (d: Rec) => Rec): Rec {
@@ -70,7 +88,9 @@ export function fromRows(r: ServerRows, base: Rec, migrate: (d: Rec) => Rec): Re
     version: 1,
     roles: set ? set.roles : base.roles,
     fields: set && Object.keys(obj(set.fields)).length ? set.fields : base.fields,
-    teams: r.teams.map(t => clean({ id: t.id, name: t.name, category: t.category, season: t.season, staff: t.staff })),
+    club: set ? obj(set.club) : base.club,
+    anamnesis: set && Array.isArray(set.anamnesis) && (set.anamnesis as unknown[]).length ? set.anamnesis : base.anamnesis,
+    teams: r.teams.map(t => clean({ id: t.id, name: t.name, category: t.category, season: t.season, staff: t.staff, photo: t.photo })),
     tests: r.tests.map(t => clean({
       id: t.id, name: t.name, unit: t.unit, category: t.category, better: t.better, decimals: t.decimals,
       trials: t.trials, aggregate: t.aggregate, description: t.description, targets: t.targets,
@@ -87,6 +107,11 @@ export function fromRows(r: ServerRows, base: Rec, migrate: (d: Rec) => Rec): Re
       value: Number(e.value), trials: e.trials?.map(Number),
     })),
     ratings: r.ratings.map(x => clean({ id: x.id, playerId: x.player_id, date: x.date, scores: x.scores, notes: x.notes })),
+    sessions: (r.sessions || []).map(x => clean({ id: x.id, teamId: x.team_id, date: x.date, kind: x.kind, minutes: x.minutes, notes: x.notes })),
+    wellness: (r.wellness || []).map(w => clean({
+      id: w.id, sessionId: w.session_id, playerId: w.player_id, tqr: w.tqr, rpe: w.rpe, minutes: w.minutes, source: w.source,
+    })),
+    playerLinks: (r.player_links || []).map(l => ({ playerId: l.player_id, token: l.token })),
   });
 }
 
@@ -117,6 +142,10 @@ const LINKS: [TableName, string, TableName][] = [
   ['evaluations', 'player_id', 'players'],
   ['evaluations', 'test_id', 'tests'],
   ['ratings', 'player_id', 'players'],
+  ['sessions', 'team_id', 'teams'],
+  ['wellness', 'player_id', 'players'],
+  ['wellness', 'session_id', 'sessions'],
+  ['player_links', 'player_id', 'players'],
 ];
 
 export function mergeRows(base: Snapshot, local: Rows, remote: Rows): MergeResult {
@@ -139,7 +168,7 @@ export function mergeRows(base: Snapshot, local: Rows, remote: Rows): MergeResul
   const restored: MergeResult['restored'] = {}, dropped: MergeResult['dropped'] = {};
   const bump = (o: Partial<Record<TableName, number>>, t: TableName) => { o[t] = (o[t] || 0) + 1; };
   // Prima si ripristinano i genitori ancora usati (giocatori, poi squadre e test, che i giocatori ripristinati possono usare).
-  for (const parent of ['players', 'teams', 'tests'] as TableName[]) {
+  for (const parent of ['sessions', 'players', 'teams', 'tests'] as TableName[]) {
     for (const [child, col, p] of LINKS) {
       if (p !== parent) continue;
       for (const row of maps[child].values()) {
