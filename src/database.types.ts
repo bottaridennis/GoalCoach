@@ -135,10 +135,10 @@ export type Database = {
         ]
       }
       player_links: {
-        Row: { created_at: string; id: string; player_id: string; token: string; updated_at: string; user_id: string }
+        Row: { created_at: string; id: string; player_id: string; sent_at: string | null; token: string; updated_at: string; user_id: string }
         ComputedFields: never
-        Insert: { created_at?: string; id: string; player_id: string; token: string; updated_at?: string; user_id?: string }
-        Update: { created_at?: string; id?: string; player_id?: string; token?: string; updated_at?: string; user_id?: string }
+        Insert: { created_at?: string; id: string; player_id: string; sent_at?: string | null; token: string; updated_at?: string; user_id?: string }
+        Update: { created_at?: string; id?: string; player_id?: string; sent_at?: string | null; token?: string; updated_at?: string; user_id?: string }
         Relationships: [
           { foreignKeyName: "player_links_player_id_fkey"; columns: ["player_id"]; isOneToOne: true; referencedRelation: "players"; referencedColumns: ["id"] },
         ]

@@ -16,9 +16,18 @@ Gestione di squadre, giocatori, infortuni e valutazioni per allenatori. Web app 
 
 ```bash
 npm install
-cp .env.example .env   # inserisci URL e chiave publishable del progetto Supabase
+cp .env.example .env   # inserisci URL e chiave publishable del progetto Supabase DI TEST
 npm run dev            # http://localhost:3000
 ```
+
+### Due database
+
+| | Progetto Supabase | Dove si usa |
+|---|---|---|
+| Test | `monolith-test` | in locale (`.env`), con l'etichetta "DB di test" sullo schermo |
+| Produzione | `goalcoach` | solo nel sito pubblicato: URL e chiave stanno nei secrets di GitHub Actions |
+
+In locale l'app si rifiuta di partire se `.env` punta alla produzione. Ogni migrazione in `supabase/migrations/` va applicata a entrambi i progetti, prima al test.
 
 | Comando | Cosa fa |
 |---|---|

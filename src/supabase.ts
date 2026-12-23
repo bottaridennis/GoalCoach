@@ -10,6 +10,14 @@ if (!url || !anonKey) {
   throw new Error('Configura VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY (vedi .env.example).');
 }
 
+// In locale (npm run dev) si lavora solo sul database di test: il progetto di produzione
+// si usa soltanto nella build pubblicata da GitHub Actions.
+const PROD_REF = 'utykkkbzkczbtjncswus';
+export const isTestDb = !url.includes(PROD_REF);
+if (import.meta.env.DEV && !isTestDb) {
+  throw new Error('In locale non ci si collega al database di produzione: in .env usa il progetto di test (vedi README).');
+}
+
 export const supabase = createClient<Database>(url, anonKey, {
   auth: {
     persistSession: true,

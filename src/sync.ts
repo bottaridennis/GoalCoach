@@ -7,7 +7,10 @@
  * - Senza login non si legge nulla dal database e la cache locale viene cancellata.
  */
 import type { Session } from '@supabase/supabase-js';
-import { supabase, redirectUrl } from './supabase';
+import { supabase, redirectUrl, isTestDb } from './supabase';
+
+// Etichetta visibile quando l'app usa il database di test, per non confonderlo con quello vero.
+if (isTestDb) document.documentElement.dataset.db = 'test';
 import { TABLES, emptySnapshot, toRows, fromRows, snapshotOf, keyOf, mergeRows, type Rec, type TableName, type Snapshot, type ServerRows } from './mapping';
 
 type Status = 'loading' | 'syncing' | 'synced' | 'pending' | 'offline' | 'error';

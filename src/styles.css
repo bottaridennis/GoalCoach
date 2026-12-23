@@ -1012,3 +1012,28 @@ body.is-auth #view:has(.public-form) { max-width: 560px; }
 .widget-track { transition: height .2s ease; }
 @media (prefers-reduced-motion: reduce) { .widget-track { transition: none; } }
 .wl-load { min-width: 64px; text-align: right; }
+
+/* Database di test: etichetta fissa in basso a sinistra (non c'è mai nella produzione) */
+html[data-db="test"] body::after {
+  content: "DB di test"; position: fixed; left: 10px; bottom: calc(10px + env(safe-area-inset-bottom));
+  z-index: 999; pointer-events: none; padding: 3px 9px; border-radius: 999px;
+  background: var(--whistle, #F2C230); color: #14213D; font: 700 .72rem var(--font, sans-serif);
+}
+@media (max-width: 999px) { html[data-db="test"] body::after { bottom: calc(72px + env(safe-area-inset-bottom)); } }
+@media print { html[data-db="test"] body::after { display: none; } }
+
+/* ---------- Link giocatori: invio per email e invio a mano ---------- */
+.mail-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 14px 16px; margin: 0 0 18px; }
+.mail-card .section-title { margin-top: 0; }
+.mail-card > p { margin: 0 0 12px; max-width: 70ch; }
+.mail-card .mail-result { margin: 12px 0 0; color: var(--ink); }
+.set-sub.warn { color: var(--amber); white-space: normal; }
+.manual-list li { padding-bottom: 10px; }
+.link-text {
+  flex: 1 0 calc(100% - 52px); min-width: 0; margin: 2px 6px 0 46px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-ctl);
+  background: var(--paper); color: var(--ink-2); font: .8rem var(--font); text-overflow: ellipsis;
+}
+@media (max-width: 599px) {
+  .link-text { flex-basis: 100%; margin: 2px 6px 0 0; }
+  .manual-list .row-gap { flex: 1 0 100%; justify-content: flex-end; }
+}

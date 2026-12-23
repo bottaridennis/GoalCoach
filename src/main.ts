@@ -26,6 +26,7 @@ import './pages/rpe.js';
 import './files';
 import './pdf';
 import './public';
+import './mail';
 import { startSync } from './sync';
 import './app.js';
 

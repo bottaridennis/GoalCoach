@@ -24,6 +24,7 @@
     paperclip: '<path d="M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7"/>',
     link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     share: '<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
     drag: '<circle cx="9" cy="6" r="1.2"/><circle cx="15" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/><circle cx="15" cy="18" r="1.2"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -89,13 +90,13 @@
     return { form, close };
   }
 
-  function confirm(message, okLabel = 'Elimina') {
+  function confirm(message, okLabel = 'Elimina', tone = 'danger') {
     return new Promise(resolve => {
       const dlg = document.getElementById('confirm');
       dlg.innerHTML = `<div class="sheet-form"><div class="sheet-body"><p class="confirm-msg">${esc(message)}</p></div>
         <footer class="sheet-foot"><span class="grow"></span>
         <button type="button" class="btn btn-ghost" data-v="0">Annulla</button>
-        <button type="button" class="btn btn-danger" data-v="1">${esc(okLabel)}</button></footer></div>`;
+        <button type="button" class="btn ${tone === 'primary' ? 'btn-primary' : 'btn-danger'}" data-v="1">${esc(okLabel)}</button></footer></div>`;
       const done = v => { dlg.close(); resolve(v); };
       dlg.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => done(b.dataset.v === '1')));
       dlg.oncancel = () => resolve(false);

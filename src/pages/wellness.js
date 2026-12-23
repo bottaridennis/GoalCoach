@@ -103,26 +103,105 @@
   /* ---------- Link personali ---------- */
   const newToken = () => { const b = crypto.getRandomValues(new Uint8Array(32)); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const linkUrl = token => `${location.origin}${location.pathname}#/r/${token}`;
+  /* Email: invio automatico a chi ha l'indirizzo nella scheda; gli altri finiscono in "Da inviare a mano". */
+  const EMAIL_RE = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
+  const emailOf = p => String(p.email ?? '').trim();
+  const linkOf = id => S.data.playerLinks.find(x => x.playerId === id);
+  const msgText = p => `Ciao ${p.firstName}, da questo link puoi inserire il tuo recupero (TQR) e la fatica (RPE) dopo ogni seduta:`;
+  // Cellulare per WhatsApp: solo cifre, con il prefisso italiano se manca.
+  const waNumber = phone => {
+    let d = String(phone ?? '').replace(/\D/g, '').replace(/^00/, '');
+    if (/^3\d{8,9}$/.test(d)) d = '39' + d;
+    return d.length >= 10 ? d : '';
+  };
+  const sentLabel = iso => { const d = new Date(iso); return `email inviata il ${d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}`; };
+  const REASON = { 'no-email': 'Email mancante nella scheda', 'bad-email': 'Email non valida', 'no-link': 'Link non ancora online', 'not-found': 'Giocatore non ancora online' };
+
+  function manualReason(p) {
+    const fail = state.mail?.failed?.find(f => f.id === p.id);
+    if (fail) return `Invio non riuscito: ${fail.error}`;
+    if (!emailOf(p)) return REASON['no-email'];
+    if (!EMAIL_RE.test(emailOf(p))) return `${REASON['bad-email']}: ${emailOf(p)}`;
+    return '';
+  }
+
   function linksTab() {
     const ps = S.orderPlayers(S.sortedPlayers(GC.teamId));
     const pending = GC.sync?.status() !== 'synced';
+    const withMail = ps.filter(p => EMAIL_RE.test(emailOf(p)));
+    const manual = ps.filter(p => manualReason(p));
+    const r = state.mail;
+    const result = r ? `<p class="mail-result" role="status">${r.sent.length ? `✅ Email inviata a ${r.sent.length} ${r.sent.length === 1 ? 'giocatore' : 'giocatori'}.` : ''}
+        ${r.failed.length ? ` ⚠️ ${r.failed.length} non ${r.failed.length === 1 ? 'è partita' : 'sono partite'}: le trovi qui sotto.` : ''}
+        ${r.skipped.filter(s => s.reason === 'no-link' || s.reason === 'not-found').length ? ' ⏳ Alcuni link non erano ancora online: riprova tra poco.' : ''}</p>` : '';
+
+    const manualList = manual.length ? `<section class="mail-manual">
+        <h3 class="section-title">✋ Da inviare a mano <span class="badge">${manual.length}</span></h3>
+        <p class="muted intro">Per questi giocatori l'email non può partire. Mandagli tu il link (copialo, oppure usa WhatsApp o un'altra app), o aggiungi l'email nella loro scheda.</p>
+        <ul class="set-list link-list manual-list">${manual.map(p => {
+          const l = linkOf(p.id), wa = waNumber(p.phone);
+          return `<li>${U.avatar(p, 'sm')}<span class="set-main static"><span class="set-title">${esc(S.playerName(p))}</span>
+            <span class="set-sub warn">${esc(manualReason(p))}</span></span>
+            <span class="row-gap">${l ? `
+              <button class="btn btn-sm btn-ghost" data-copy="${p.id}">${icon('link')}<span class="hide-xs">Copia</span></button>
+              ${wa ? `<a class="btn btn-sm btn-ghost" href="https://wa.me/${wa}?text=${encodeURIComponent(`${msgText(p)} ${linkUrl(l.token)}`)}" target="_blank" rel="noopener">💬<span class="hide-xs">WhatsApp</span></a>` : ''}
+              <button class="btn btn-sm btn-ghost" data-share="${p.id}">${icon('share')}<span class="hide-xs">Invia</span></button>`
+              : `<button class="btn btn-sm btn-primary" data-create="${p.id}">${icon('plus')}Crea link</button>`}
+              <a class="btn btn-sm btn-ghost" href="#/player/${p.id}" aria-label="Apri la scheda di ${esc(S.playerName(p))}">${icon('mail')}<span class="hide-xs">Email</span></a></span>
+            ${l ? `<input class="link-text" readonly value="${esc(linkUrl(l.token))}" aria-label="Link di ${esc(S.playerName(p))}" data-no-draft>` : ''}</li>`;
+        }).join('')}</ul></section>` : '';
+
     return `<p class="muted intro">Ogni giocatore riceve un link personale: lo apre dal telefono, senza account, e indica TQR e RPE delle sedute degli ultimi 3 giorni. I valori arrivano qui da soli. Chi ha il link può solo compilare il proprio modulo; se un link finisce nelle mani sbagliate, revocalo e creane uno nuovo.</p>
       ${pending ? '<p class="notice">⏳ Alcune modifiche non sono ancora online: i link nuovi funzionano appena il salvataggio è completato.</p>' : ''}
+      <section class="mail-card">
+        <h3 class="section-title">✉️ Invio per email</h3>
+        <p class="muted">${withMail.length
+          ? `${withMail.length} ${withMail.length === 1 ? 'giocatore ha' : 'giocatori hanno'} l'email nella scheda: ricevono il link con un messaggio già scritto. I link mancanti si creano da soli.`
+          : 'Nessun giocatore ha ancora l\'email nella scheda: aggiungila nei Dati del giocatore.'}
+          ${manual.length ? ` ${manual.length} senza email valida: li trovi in "Da inviare a mano".` : ''}</p>
+        ${withMail.length ? `<button class="btn btn-primary" data-mail-all ${state.sending ? 'disabled' : ''}>${icon('mail')}${state.sending ? 'Invio in corso…' : `Invia il link a ${withMail.length} ${withMail.length === 1 ? 'giocatore' : 'giocatori'}`}</button>` : ''}
+        ${result}
+      </section>
+      ${manualList}
+      <h3 class="section-title">📱 Tutti i link</h3>
       <ul class="set-list link-list">${ps.map(p => {
-        const l = S.data.playerLinks.find(x => x.playerId === p.id);
+        const l = linkOf(p.id);
+        const sub = !l ? 'Nessun link' : ['Link attivo', l.sentAt ? sentLabel(l.sentAt) : ''].filter(Boolean).join(', ');
         return `<li>${U.avatar(p, 'sm')}<span class="set-main static"><span class="set-title">${esc(S.playerName(p))}</span>
-          <span class="set-sub">${l ? 'Link attivo' : 'Nessun link'}</span></span>
+          <span class="set-sub">${esc(sub)}</span></span>
           <span class="row-gap">${l ? `
+            ${EMAIL_RE.test(emailOf(p)) ? `<button class="btn btn-sm btn-ghost" data-mail="${p.id}" ${state.sending ? 'disabled' : ''} aria-label="Invia il link per email a ${esc(S.playerName(p))}">${icon('mail')}<span class="hide-xs">Email</span></button>` : ''}
             <button class="btn btn-sm btn-ghost" data-copy="${p.id}">${icon('link')}<span class="hide-xs">Copia</span></button>
             <button class="btn btn-sm btn-ghost" data-share="${p.id}">${icon('share')}<span class="hide-xs">Invia</span></button>
             <button class="icon-btn danger" data-revoke="${p.id}" aria-label="Revoca il link di ${esc(S.playerName(p))}">${icon('trash')}</button>`
             : `<button class="btn btn-sm btn-primary" data-create="${p.id}">${icon('plus')}Crea link</button>`}</span></li>`;
       }).join('')}</ul>
-      ${ps.some(p => !S.data.playerLinks.find(x => x.playerId === p.id)) ? `<button class="btn btn-ghost" data-create-all>${icon('plus')}Crea i link mancanti</button>` : ''}`;
+      ${ps.some(p => !linkOf(p.id)) ? `<button class="btn btn-ghost" data-create-all>${icon('plus')}Crea i link mancanti</button>` : ''}`;
   }
+
+  // Crea i link mancanti della squadra, li porta online e poi chiede al server di inviare le email.
+  async function sendMail(ids) {
+    const team = S.sortedPlayers(GC.teamId);
+    let created = false;
+    team.filter(p => !linkOf(p.id)).forEach(p => { S.data.playerLinks.push({ id: p.id, playerId: p.id, token: newToken() }); created = true; });
+    if (created) S.save();
+    state.sending = true; GC.refresh();
+    try {
+      if (GC.sync.status() !== 'synced' && !(await GC.sync.flush())) throw new Error('Non riesco a salvare online i link: controlla la connessione e riprova.');
+      state.mail = await GC.mail.sendLinks(ids);
+      await GC.sync.refresh(); // porta qui la data di invio
+      const n = state.mail.sent.length;
+      U.toast(n ? `Email inviata a ${n} ${n === 1 ? 'giocatore' : 'giocatori'}` : 'Nessuna email inviata');
+    } catch (e) {
+      U.toast(e.message || 'Invio non riuscito');
+    } finally {
+      state.sending = false; GC.refresh();
+    }
+  }
+
   async function share(p) {
-    const l = S.data.playerLinks.find(x => x.playerId === p.id); if (!l) return;
-    const url = linkUrl(l.token), text = `Ciao ${p.firstName}, da questo link puoi inserire il tuo recupero (TQR) e la fatica (RPE) dopo ogni seduta:`;
+    const l = linkOf(p.id); if (!l) return;
+    const url = linkUrl(l.token), text = msgText(p);
     if (navigator.share) { try { await navigator.share({ title: 'RPE-TQR', text, url }); } catch { /* condivisione annullata */ } return; }
     await copy(url);
   }
@@ -252,6 +331,15 @@
           S.sortedPlayers(GC.teamId).filter(p => !S.data.playerLinks.find(x => x.playerId === p.id))
             .forEach(p => S.data.playerLinks.push({ id: p.id, playerId: p.id, token: newToken() }));
           S.save(); return U.toast('Link creati');
+        }
+        if ('mailAll' in ds) {
+          const ids = S.sortedPlayers(GC.teamId).filter(p => EMAIL_RE.test(emailOf(p))).map(p => p.id);
+          if (!await U.confirm(`Inviare per email il link personale a ${ids.length} ${ids.length === 1 ? 'giocatore' : 'giocatori'}?`, 'Invia', 'primary')) return;
+          return sendMail(ids);
+        }
+        if (ds.mail) {
+          if (!await U.confirm(`Inviare il link per email a ${S.playerName(ds.mail)} (${emailOf(S.player(ds.mail))})?`, 'Invia', 'primary')) return;
+          return sendMail([ds.mail]);
         }
         if (ds.copy) return copy(linkUrl(S.data.playerLinks.find(x => x.playerId === ds.copy).token));
         if (ds.share) return share(S.player(ds.share));
