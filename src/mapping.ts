@@ -111,7 +111,7 @@ export function fromRows(r: ServerRows, base: Rec, migrate: (d: Rec) => Rec): Re
     wellness: (r.wellness || []).map(w => clean({
       id: w.id, sessionId: w.session_id, playerId: w.player_id, tqr: w.tqr, rpe: w.rpe, minutes: w.minutes, source: w.source,
     })),
-    playerLinks: (r.player_links || []).map(l => ({ playerId: l.player_id, token: l.token })),
+    playerLinks: (r.player_links || []).map(l => ({ id: l.player_id, playerId: l.player_id, token: l.token })),
   });
 }
 

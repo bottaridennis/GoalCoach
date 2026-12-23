@@ -1,6 +1,16 @@
-# GoalCoach
+# Monolith
 
 Gestione di squadre, giocatori, infortuni e valutazioni per allenatori. Web app (Vite) pubblicata su GitHub Pages, dati su Supabase con copia offline sul dispositivo.
+
+## Sezioni
+
+- **Società**: nome, logo e colore (Impostazioni > Società); foto per ogni squadra.
+- **Squadra**: pagina con foto e quattro sezioni.
+  - **Info rosa**: griglia o elenco, ordine per reparto, anamnesi sportiva con domande modificabili.
+  - **Gestione infortuni**: resoconto, andamento mensile, allegati (Supabase Storage, bucket privato `attachments`).
+  - **Dati giocatori**: valutazioni e report, con esportazione CSV, PDF e stampa.
+  - **RPE-TQR**: sedute, carico (RPE × minuti), rapporto acuto/cronico, link personale per ogni giocatore.
+- **Link del giocatore** (`#/r/<codice>`): funziona senza account. Passa solo dalle funzioni del database `wellness_form` e `wellness_submit`, che accettano un codice valido e solo le sedute degli ultimi 3 giorni.
 
 ## Sviluppo
 

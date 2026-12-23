@@ -24,7 +24,7 @@ const p0id = (d.players as Rec[])[0].id as string;
 (d.players as Rec[])[0].anamnesis = { [(d.anamnesis as Rec[])[0].id as string]: 'Regolare (100% circa)' };
 (d.sessions as Rec[]).push({ id: 'S1', teamId: (d.teams as Rec[])[0].id, date: '2026-12-22', kind: 'Allenamento', minutes: 75 });
 (d.wellness as Rec[]).push({ id: 'S1:' + p0id, sessionId: 'S1', playerId: p0id, tqr: 15, rpe: 6, source: 'coach' });
-(d.playerLinks as Rec[]).push({ playerId: p0id, token: 'x'.repeat(43) });
+(d.playerLinks as Rec[]).push({ id: p0id, playerId: p0id, token: 'x'.repeat(43) });
 (d.injuries as Rec[])[0].attachments = [{ path: 'u/i/referto.pdf', name: 'referto.pdf', size: 1000, type: 'application/pdf' }];
 
 const uid = '11111111-1111-1111-1111-111111111111';

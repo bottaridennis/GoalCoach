@@ -90,6 +90,12 @@
     // Versioni precedenti: la squadra era un campo obbligatorio del modulo giocatore.
     if (d.fields?.players) d.fields.players = d.fields.players.filter(x => x.key !== 'teamId');
     if (!Array.isArray(d.anamnesis)) d.anamnesis = base.anamnesis;
+    for (const k of ['sessions', 'wellness', 'playerLinks']) if (!Array.isArray(d[k])) d[k] = [];
+    // Nomi aggiornati con Monolith: il cellulare è sempre visibile, le note dell'infortunio sono la descrizione.
+    const ph = d.fields?.players?.find(x => x.key === 'phone');
+    if (ph && ph.label === 'Telefono') { ph.label = 'Cellulare'; ph.enabled = true; }
+    const nt = d.fields?.injuries?.find(x => x.key === 'notes');
+    if (nt && nt.label === 'Note') nt.label = 'Descrizione';
     d.club = { ...base.club, ...(d.club || {}) };
     for (const k of Object.keys(base.fields)) {
       if (!d.fields[k]) { d.fields[k] = base.fields[k]; continue; }
@@ -242,9 +248,27 @@
           const scores = {}; d.criteria.forEach((c, ci) => { scores[c.id] = Math.max(3, Math.min(10, Math.round(5 + seed * 3 + k + ((ci * 7 + idx) % 5) - 2))); });
           d.ratings.push({ id: uid(), playerId: p.id, date: dates[k + 1], scores });
         });
-        if (idx === 3) d.injuries.push({ id: uid(), playerId: p.id, date: '2026-12-08', type: 'Muscolare', bodyPart: 'Bicipite femorale', side: 'Sinistro', severity: 'Moderata', expectedReturn: '2027-01-05' });
-        if (idx === 7) d.injuries.push({ id: uid(), playerId: p.id, date: '2026-09-12', type: 'Articolare', bodyPart: 'Caviglia', side: 'Destro', severity: 'Lieve', returnDate: '2026-09-26' });
+        if (idx === 3) d.injuries.push({ id: uid(), playerId: p.id, date: '2026-12-08', title: 'Lesione bicipite femorale', type: 'Muscolare', bodyPart: 'Bicipite femorale', side: 'Sinistro', severity: 'Moderata', expectedReturn: '2027-01-05', notes: 'Fastidio in accelerazione durante la partita. Ecografia programmata.' });
+        if (idx === 7) d.injuries.push({ id: uid(), playerId: p.id, date: '2026-09-12', title: 'Distorsione caviglia', type: 'Articolare', bodyPart: 'Caviglia', side: 'Destro', severity: 'Lieve', returnDate: '2026-09-26' });
+        if (idx === 5) d.injuries.push({ id: uid(), playerId: p.id, date: '2026-10-20', title: 'Contusione coscia', type: 'Traumatico', bodyPart: 'Quadricipite', side: 'Destro', severity: 'Lieve', returnDate: '2026-10-27' });
+        if (idx === 9) d.injuries.push({ id: uid(), playerId: p.id, date: '2026-11-15', title: 'Tendinopatia rotulea', type: 'Tendineo', bodyPart: 'Ginocchio', side: 'Sinistro', severity: 'Moderata', returnDate: '2026-12-02' });
       });
+      // Sedute delle ultime 5 settimane (martedì, giovedì e partita la domenica) con RPE e TQR.
+      const day = n => { const x = new Date(); x.setDate(x.getDate() - n); return x.toISOString().slice(0, 10); };
+      const ps = d.players.filter(p => p.teamId === team.id);
+      for (let n = 35; n >= 1; n--) {
+        const wd = new Date(day(n) + 'T12:00:00').getDay();
+        if (![0, 2, 4].includes(wd)) continue;
+        const match = wd === 0, s = { id: uid(), teamId: team.id, date: day(n), kind: match ? 'Partita' : 'Allenamento', minutes: match ? 95 : 90 };
+        d.sessions.push(s);
+        ps.forEach((p, k) => {
+          if (this.data.injuries.some(i => i.playerId === p.id && i.date <= s.date && (!i.returnDate || i.returnDate > s.date))) return;
+          const r = (k * 7 + n * 3) % 5;
+          d.wellness.push({ id: `${s.id}:${p.id}`, sessionId: s.id, playerId: p.id, source: k % 4 ? 'coach' : 'player',
+            rpe: Math.min(10, (match ? 7 : 4) + (r % 3) + (n < 8 && k === 6 ? 2 : 0)), tqr: Math.max(6, Math.min(20, 15 + (r - 2) - (n < 4 && k === 2 ? 5 : 0))),
+            minutes: match && k > 7 ? 30 + r * 5 : null });
+        });
+      }
       this.save();
     }
   };
