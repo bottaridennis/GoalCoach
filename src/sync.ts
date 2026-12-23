@@ -8,7 +8,7 @@
  */
 import type { Session } from '@supabase/supabase-js';
 import { supabase, redirectUrl } from './supabase';
-import { TABLES, emptySnapshot, toRows, fromRows, snapshotOf, keyOf, type Rec, type TableName, type Snapshot, type ServerRows } from './mapping';
+import { TABLES, emptySnapshot, toRows, fromRows, snapshotOf, keyOf, mergeRows, type Rec, type TableName, type Snapshot, type ServerRows } from './mapping';
 
 type Status = 'loading' | 'syncing' | 'synced' | 'pending' | 'offline' | 'error';
 
@@ -22,8 +22,6 @@ let userId: string | null = null;
 let snapshot: Snapshot = emptySnapshot();
 let status: Status = 'loading';
 let lastError = '';
-let flushing = false;
-let again = false;
 let timer: number | undefined;
 
 /* ---------- Cache locale per utente ---------- */
@@ -70,11 +68,24 @@ function setStatus(s: Status, err = '') {
   document.dispatchEvent(new CustomEvent('gc:sync', { detail: { status: s, error: err } }));
 }
 
+/* ---------- Esecuzione in fila ----------
+ * Invio e lettura toccano lo stesso snapshot: girano uno alla volta. */
+let chain: Promise<unknown> = Promise.resolve();
+function exclusive<T>(fn: () => Promise<T>): Promise<T> {
+  const p = chain.then(fn, fn);
+  chain = p.catch(() => undefined);
+  return p;
+}
+
+const errMsg = (e: unknown) => (e as { message?: string })?.message || String(e);
+const isConflict = (e: unknown) => ['23503', '23505'].includes((e as { code?: string })?.code || '');
+
 /* ---------- Invio delle modifiche ---------- */
-async function flush(): Promise<boolean> {
-  if (!userId) return false;
-  if (flushing) { again = true; return false; }
-  if (!navigator.onLine) { setStatus(pendingCount() ? 'offline' : 'synced'); return false; }
+type FlushResult = 'ok' | 'offline' | 'conflict' | 'error';
+
+async function doFlush(): Promise<FlushResult> {
+  if (!userId) return 'error';
+  if (!navigator.onLine) { setStatus(pendingCount() ? 'offline' : 'synced'); return 'offline'; }
   const cur = toRows(S.data, userId);
   const upserts: Partial<Record<TableName, Rec[]>> = {};
   const deletes: Partial<Record<TableName, string[]>> = {};
@@ -83,9 +94,9 @@ async function flush(): Promise<boolean> {
     upserts[t] = cur[t].filter(row => { const k = keyOf(t, row); ids.add(k); return JSON.stringify(row) !== snapshot[t][k]; });
     deletes[t] = Object.keys(snapshot[t]).filter(k => !ids.has(k));
   }
-  if (TABLES.every(t => !upserts[t]!.length && !deletes[t]!.length)) { setStatus('synced'); return true; }
+  if (TABLES.every(t => !upserts[t]!.length && !deletes[t]!.length)) { setStatus('synced'); return 'ok'; }
 
-  flushing = true; setStatus('syncing');
+  setStatus('syncing');
   try {
     for (const t of TABLES) {
       const rows = upserts[t]!;
@@ -104,17 +115,22 @@ async function flush(): Promise<boolean> {
     }
     writeCache();
     setStatus(pendingCount() ? 'pending' : 'synced');
-    return true;
+    return 'ok';
   } catch (e) {
-    const msg = e instanceof Error ? e.message : (e as { message?: string })?.message || String(e);
     console.error('Sincronizzazione non riuscita', e);
     writeCache();
-    setStatus(navigator.onLine ? 'error' : 'offline', msg);
-    return false;
-  } finally {
-    flushing = false;
-    if (again) { again = false; schedule(); }
+    if (!navigator.onLine) { setStatus('offline'); return 'offline'; }
+    // Conflitto con modifiche fatte da un altro dispositivo: lo risolve la lettura con unione.
+    if (isConflict(e)) return 'conflict';
+    setStatus('error', errMsg(e));
+    return 'error';
   }
+}
+
+async function flush(): Promise<boolean> {
+  const r = await exclusive(doFlush);
+  if (r === 'conflict') return sync();
+  return r === 'ok';
 }
 
 function schedule(delay = 700) {
@@ -122,7 +138,7 @@ function schedule(delay = 700) {
   timer = window.setTimeout(flush, delay);
 }
 
-/* ---------- Lettura dal server ---------- */
+/* ---------- Lettura dal server con unione ---------- */
 async function fetchAll(): Promise<ServerRows> {
   const q = async <T extends TableName>(t: T, order?: string) => {
     let req = supabase.from(t).select('*');
@@ -131,29 +147,63 @@ async function fetchAll(): Promise<ServerRows> {
     if (error) throw error;
     return data as unknown as ServerRows[T];
   };
-  const [settings, teams, tests, criteria, players, injuries, evaluations, ratings] = await Promise.all([
+  const [settings, teams, tests, criteria, players, injuries, evaluations, ratings, sessions, wellness, player_links] = await Promise.all([
     q('settings'), q('teams', 'position'), q('tests', 'position'), q('criteria', 'position'),
     q('players'), q('injuries', 'date'), q('evaluations', 'date'), q('ratings', 'date'),
+    q('sessions', 'date'), q('wellness'), q('player_links'),
   ]);
-  return { settings, teams, tests, criteria, players, injuries, evaluations, ratings };
+  return { settings, teams, tests, criteria, players, injuries, evaluations, ratings, sessions, wellness, player_links };
 }
 
-async function pull() {
-  const rows = await fetchAll();
-  const empty = !rows.settings.length && !rows.teams.length && !rows.players.length && !rows.tests.length;
-  if (empty) {
+// Mentre si scrive in un modulo non si ridisegna la pagina, altrimenti si perderebbe il testo:
+// la lettura viene rimandata al giro successivo.
+function userIsEditing() {
+  const el = document.activeElement;
+  if (document.querySelector('dialog[open]')) return true;
+  if (/\/(edit|new)$|^#\/settings\/test\//.test(location.hash)) return true;
+  return !!el && el.matches('input:not([type=radio]):not([type=checkbox]), textarea, select') && !!el.closest('#view');
+}
+
+async function doSync(force = false): Promise<FlushResult> {
+  if (!userId) return 'error';
+  if (!navigator.onLine) { setStatus(pendingCount() ? 'offline' : 'synced'); return 'offline'; }
+  if (!force && userIsEditing()) return 'ok';
+  const uid = userId;
+  const server = await fetchAll();
+  if (userId !== uid) return 'error';
+  const empty = !server.settings.length && !server.teams.length && !server.players.length && !server.tests.length;
+  if (empty && !Object.values(snapshot).some(t => Object.keys(t).length)) {
     // Primo accesso: si caricano i dati locali (se c'erano) oppure le impostazioni predefinite.
     if (!S.data.teams?.length) S.setData(S.defaults());
-    snapshot = emptySnapshot();
-    writeCache();
-    await flush();
-    return;
+    return doFlush();
   }
-  const data = fromRows(rows, S.defaults(), S.migrate);
-  snapshot = snapshotOf(data, userId!);
-  S.setData(data);
+  const remoteData = fromRows(server, S.defaults(), S.migrate);
+  const remoteRows = toRows(remoteData, uid);
+  const { rows, restored, dropped } = mergeRows(snapshot, toRows(S.data, uid), remoteRows);
+  snapshot = snapshotOf(remoteData, uid);
+  const merged = fromRows(rows as unknown as ServerRows, S.defaults(), S.migrate);
+  // Si ridisegna solo se qualcosa è davvero cambiato.
+  if (JSON.stringify(snapshotOf(merged, uid)) !== JSON.stringify(snapshotOf(S.data, uid))) S.setData(merged);
   writeCache();
-  setStatus('synced');
+  const n = (o: Partial<Record<TableName, number>>) => Object.values(o).reduce((a, b) => a + (b || 0), 0);
+  if (restored.teams) GC.ui.toast(`Una squadra eliminata qui ha giocatori aggiunti da un altro dispositivo: l'ho ripristinata.`);
+  else if (n(restored)) GC.ui.toast(`Ripristinati ${n(restored)} elementi ancora usati su un altro dispositivo.`);
+  if (n(dropped)) GC.ui.toast(`${n(dropped)} dati non salvati: riguardavano giocatori o test eliminati da un altro dispositivo.`);
+  return doFlush();
+}
+
+// Lettura + unione + invio. Se l'invio trova ancora un conflitto si riprova una volta sola.
+async function sync(force = false): Promise<boolean> {
+  try {
+    let r = await exclusive(() => doSync(force));
+    if (r === 'conflict') r = await exclusive(() => doSync(true));
+    if (r === 'conflict') setStatus('error', 'Conflitto con le modifiche di un altro dispositivo');
+    return r === 'ok';
+  } catch (e) {
+    console.error(e);
+    setStatus(navigator.onLine ? 'error' : 'offline', errMsg(e) || 'Lettura non riuscita');
+    return false;
+  }
 }
 
 async function start(session: Session) {
@@ -161,20 +211,14 @@ async function start(session: Session) {
   userId = session.user.id;
   GC.auth = { state: 'in', email: session.user.email };
   const cached = readCache();
-  if (cached) { snapshot = cached.snapshot || emptySnapshot(); S.setData(cached.data); }
+  // Le copie salvate da versioni precedenti non hanno le tabelle aggiunte dopo.
+  if (cached) { snapshot = { ...emptySnapshot(), ...(cached.snapshot || {}) }; S.setData(cached.data); }
   else { snapshot = emptySnapshot(); S.setData(S.defaults()); }
   setStatus(cached ? (pendingCount() ? 'pending' : 'synced') : 'loading');
   GC.refresh();
   if (!navigator.onLine) { setStatus(cached ? 'offline' : 'error', 'Nessuna connessione'); return; }
-  try {
-    // Le modifiche fatte offline partono prima della lettura: se l'invio fallisce non si legge,
-    // altrimenti i dati del server sovrascriverebbero quelle modifiche.
-    if (cached && pendingCount() && !(await flush())) return;
-    await pull();
-  } catch (e) {
-    console.error(e);
-    setStatus('error', (e as { message?: string })?.message || 'Lettura non riuscita');
-  }
+  // L'unione conserva le modifiche fatte offline e porta quelle arrivate da altri dispositivi.
+  await sync(true);
 }
 
 function stop() {
@@ -194,7 +238,8 @@ GC.sync = {
   status: () => status,
   error: () => lastError,
   flush,
-  async refresh() { if (userId && navigator.onLine && !pendingCount()) { try { await pull(); } catch (e) { console.error(e); } } },
+  // Scarica le modifiche fatte da altri dispositivi (unendole a quelle locali).
+  refresh: () => sync(),
   // Link via email: solo per account già esistenti, non crea nuovi utenti.
   async signIn(email: string) {
     return supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectUrl(), shouldCreateUser: false } });
@@ -222,8 +267,9 @@ export function startSync() {
     if (session && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) start(session);
     if (event === 'SIGNED_OUT') stop();
   });
-  window.addEventListener('online', () => { if (userId) flush(); });
+  window.addEventListener('online', () => { if (userId) sync(); });
   window.addEventListener('offline', () => { if (userId) setStatus(pendingCount() ? 'offline' : 'synced'); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') GC.sync.refresh(); });
-  window.setInterval(() => { if (userId && pendingCount()) flush(); }, 30000);
+  // Con più dispositivi collegati allo stesso account i dati si allineano ogni 30 secondi.
+  window.setInterval(() => { if (userId && document.visibilityState === 'visible') sync(); }, 30000);
 }

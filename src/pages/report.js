@@ -139,21 +139,12 @@
   }
 
   /* ---------- Confronto radar ---------- */
-  // Test fisici normalizzati 0–100 come percentile nella squadra (100 = migliore della squadra).
-  function testScores() {
-    const tests = S.data.tests.filter(t => t.better !== 'none');
+  // Ultimo valore di ogni test nel periodo, per giocatore.
+  function testValues() {
     const ps = S.sortedPlayers(GC.teamId);
     const lastOf = (pid, tid) => { const l = evals().filter(e => e.playerId === pid && e.testId === tid).sort((a, b) => a.date.localeCompare(b.date)); return l.length ? l[l.length - 1].value : null; };
-    const table = new Map(ps.map(p => [p.id, tests.map(t => lastOf(p.id, t.id))]));
-    const pct = tests.map((t, i) => {
-      const vals = ps.map(p => table.get(p.id)[i]).filter(v => v != null);
-      return v => {
-        if (v == null || vals.length < 2) return v == null ? null : 50;
-        const worse = vals.filter(x => t.better === 'lower' ? x > v : x < v).length, same = vals.filter(x => x === v).length - 1;
-        return Math.round((worse + same / 2) / (vals.length - 1) * 100);
-      };
-    });
-    return { axes: tests.map(t => t.name), raw: table, score: pid => (table.get(pid) || []).map((v, i) => pct[i](v)), tests };
+    const table = new Map(ps.map(p => [p.id, S.data.tests.map(t => lastOf(p.id, t.id))]));
+    return { tests: S.data.tests, score: pid => table.get(pid) || S.data.tests.map(() => null) };
   }
   function ratingScores() {
     const crit = S.data.criteria;
@@ -168,13 +159,14 @@
     const src = state.cmpSource || 'rating';
     const bOpts = [['team', 'Media squadra'], ...roles.map(r => ['role:' + r, 'Media ruolo: ' + r]), ...ps.filter(p => p.id !== state.playerId).map(p => ['p:' + p.id, S.playerName(p)])];
     const sel = `<div class="toolbar">
-      <select data-f="cmpSource" aria-label="Dati da confrontare">${U.options([['rating', 'Valutazione tecnico-tattica'], ['tests', 'Test fisici (percentile squadra)']], src, null)}</select>
+      <select data-f="cmpSource" aria-label="Dati da confrontare">${U.options([['rating', 'Valutazione tecnico-tattica'], ['tests', 'Test fisici']], src, null)}</select>
       <select data-f="playerId" aria-label="Giocatore" class="grow">${U.playerOptions(state.playerId, 'Seleziona giocatore…', GC.teamId)}</select>
       <select data-f="cmpB" aria-label="Confronta con" class="grow">${U.options(bOpts, state.cmpB || 'team', null)}</select>
     </div>`;
     const p = S.player(state.playerId)?.teamId === GC.teamId ? S.player(state.playerId) : null;
     if (!p) return sel + U.empty('Seleziona un giocatore', 'Confronta un giocatore con un compagno, con la media del suo ruolo o con la media della squadra.');
-    const D = src === 'tests' ? testScores() : ratingScores();
+    if (src === 'tests') return sel + testCompare(p, ps);
+    const D = ratingScores();
     const b = state.cmpB || 'team';
     let bName, bVals;
     if (b.startsWith('p:')) { bName = S.playerName(b.slice(2)); bVals = D.score(b.slice(2)); }
@@ -184,19 +176,42 @@
       bVals = meanOf(pool.map(x => D.score(x.id)).filter(a => a.some(v => v != null)));
     }
     const aVals = D.score(p.id);
-    if (!aVals.some(v => v != null)) return sel + U.empty('Nessun dato', src === 'tests' ? 'Il giocatore non ha test nel periodo selezionato.' : 'Il giocatore non ha schede tecnico-tattiche nel periodo selezionato.');
-    const max = src === 'tests' ? 100 : 10;
-    const f = v => v == null ? '–' : fmtNum(v, src === 'tests' || Number.isInteger(v) ? 0 : 1);
+    if (!aVals.some(v => v != null)) return sel + U.empty('Nessun dato', 'Il giocatore non ha schede tecnico-tattiche nel periodo selezionato.');
+    const max = 10;
+    const f = v => v == null ? '–' : fmtNum(v, Number.isInteger(v) ? 0 : 1);
     const series = [{ name: S.playerName(p), values: aVals }, { name: bName, values: bVals.length ? bVals : aVals.map(() => null) }];
     return sel + `<div class="profile-grid radar-grid">
       <div class="profile-card">${GC.chart.radar(D.axes, series, { max, fmt: f })}</div>
       <div class="profile-card"><div class="table-wrap flat"><table class="table compact">
-        <thead><tr><th>${src === 'tests' ? 'Test' : 'Voce'}</th><th class="num"><span class="sw" style="background:${GC.chart.SERIES[0]}"></span>${esc(p.lastName)}</th><th class="num"><span class="sw" style="background:${GC.chart.SERIES[1]}"></span>${esc(bName)}</th><th class="num">Diff.</th></tr></thead>
+        <thead><tr><th>Voce</th><th class="num"><span class="sw" style="background:${GC.chart.SERIES[0]}"></span>${esc(p.lastName)}</th><th class="num"><span class="sw" style="background:${GC.chart.SERIES[1]}"></span>${esc(bName)}</th><th class="num">Diff.</th></tr></thead>
         <tbody>${D.axes.map((a, i) => { const x = aVals[i], y = bVals[i], d = x != null && y != null ? x - y : null;
           return `<tr><td>${esc(a)}</td><td class="num strong">${f(x)}</td><td class="num">${f(y)}</td><td class="num">${d == null ? '–' : `<span class="delta ${d > 0 ? 'good' : d < 0 ? 'bad' : ''}">${d > 0 ? '+' : d < 0 ? '−' : ''}${f(Math.abs(d))}</span>`}</td></tr>`; }).join('')}</tbody>
       </table></div>
-      <p class="muted small">${src === 'tests' ? 'Percentile nella squadra sull\'ultimo valore del periodo: 100 è il migliore della squadra, 0 il peggiore. I test senza ordine di merito (es. peso) sono esclusi.' : 'Ultima scheda del periodo, voti da 1 a 10.'}</p></div>
+      <p class="muted small">Ultima scheda del periodo, voti da 1 a 10.</p></div>
     </div>`;
+  }
+
+  // Test fisici a confronto: ultimo valore di ciascuno, nella sua unità, e differenza (verde se meglio).
+  function testCompare(p, ps) {
+    const D = testValues(), b = state.cmpB || 'team';
+    let bName, bVals;
+    if (b.startsWith('p:')) { bName = S.playerName(b.slice(2)); bVals = D.score(b.slice(2)); }
+    else {
+      const pool = ps.filter(x => x.id !== p.id && (b === 'team' || x.roles?.[0] === b.slice(5)));
+      bName = b === 'team' ? 'Media squadra' : 'Media ' + b.slice(5);
+      bVals = meanOf(pool.map(x => D.score(x.id)).filter(a => a.some(v => v != null)));
+    }
+    const aVals = D.score(p.id);
+    const rows = D.tests.map((t, i) => [t, aVals[i], bVals[i]]).filter(([, x, y]) => x != null || y != null);
+    if (!aVals.some(v => v != null)) return U.empty('Nessun dato', 'Il giocatore non ha test nel periodo selezionato.');
+    const val = (v, t) => v == null ? '–' : `${fmtNum(v, t.decimals)} <small>${esc(t.unit)}</small>`;
+    return `<div class="profile-card"><div class="table-wrap flat"><table class="table compact">
+      <thead><tr><th>Test</th><th class="num">${esc(p.lastName)}</th><th class="num">${esc(bName)}</th><th class="num">Differenza</th></tr></thead>
+      <tbody>${rows.map(([t, x, y]) => `<tr><td>${esc(t.name)}<span class="muted small-inline cmp-hint">${t.better === 'lower' ? 'minore è meglio' : t.better === 'higher' ? 'maggiore è meglio' : ''}</span></td>
+        <td class="num strong">${val(x, t)}</td><td class="num">${val(y, t)}</td>
+        <td class="num">${x != null && y != null ? deltaHTML(x - y, t) : '–'}</td></tr>`).join('')}</tbody>
+    </table></div>
+    <p class="muted small">Ultimo valore del periodo per ogni test. La differenza è ${esc(p.lastName)} meno ${esc(bName.toLowerCase().startsWith('media') ? 'la ' + bName.toLowerCase() : bName)}.</p></div>`;
   }
 
   function exportCSV() {
@@ -210,20 +225,45 @@
     U.download(`valutazioni_${U.today()}.csv`, '\uFEFF' + [head.join(';'), ...rows].join('\r\n'), 'text/csv;charset=utf-8');
   }
 
+  const VIEWS = [['test', '🏆 Classifica'], ['player', '👤 Giocatore'], ['compare', '⚖️ Confronto'], ['injuries', '🩹 Infortuni']];
+  function printHead() {
+    const t = S.team(GC.teamId), v = VIEWS.find(([k]) => k === state.view)[1].replace(/^\S+\s/, '');
+    const who = state.view === 'player' || state.view === 'compare' ? S.player(state.playerId) : null;
+    const period = state.from || state.to ? `dal ${state.from ? U.fmtDate(state.from) : 'inizio'} al ${U.fmtDate(state.to || U.today())}` : `aggiornato al ${U.fmtDate(U.today())}`;
+    return `<header class="print-head">
+      ${S.data.club?.logo ? `<img src="${esc(S.data.club.logo)}" alt="">` : ''}
+      <div><h1>${esc(who ? S.playerName(who) : t?.name || '')}</h1><p>Report ${esc(v.toLowerCase())}, ${esc([S.data.club?.name, t?.name].filter(Boolean).join(', '))}, ${period}</p></div>
+    </header>`;
+  }
+  async function exportPDF(btn) {
+    const host = document.querySelector('.page-report'); if (!host) return;
+    const who = S.player(state.playerId);
+    const name = [state.view === 'player' && who ? who.lastName : S.team(GC.teamId)?.name, state.view, U.today()].filter(Boolean).join('_').replace(/[^\w-]+/g, '_');
+    btn.disabled = true;
+    try { await GC.pdf.download(host, `report_${name}.pdf`); U.toast('PDF scaricato'); }
+    catch { U.toast('PDF non creato: riprova, oppure usa Stampa e scegli "Salva come PDF"'); }
+    finally { btn.disabled = false; }
+  }
+
   GC.pages.report = {
-    title: 'Report',
-    actions: `<button class="btn btn-ghost" data-csv>${icon('download')}<span class="hide-xs">Esporta CSV</span></button>
+    nav: 'data',
+    back: '#/team',
+    title: 'Dati giocatori',
+    actions: `<button class="btn btn-ghost" data-csv>${icon('download')}<span class="hide-xs">Excel (CSV)</span></button>
+      <button class="btn btn-ghost" data-pdf>${icon('file')}<span class="hide-xs">Scarica PDF</span></button>
       <button class="btn btn-ghost" data-print>${icon('print')}<span class="hide-xs">Stampa</span></button>`,
     render(view) {
       const body = { test: testView, player: playerView, compare: compareView, injuries: injuryView }[state.view]();
       view.innerHTML = `
-        <div class="toolbar filters">
+        ${U.dataTabs('report')}
+        ${printHead()}
+        <div class="toolbar filters" data-print-hide>
           <label class="inline-field"><span>Dal</span><input type="date" data-f="from" value="${state.from}"></label>
           <label class="inline-field"><span>Al</span><input type="date" data-f="to" value="${state.to}"></label>
         </div>
-        ${tiles()}
-        <div class="segmented" role="tablist" aria-label="Tipo di report">
-          ${[['test', 'Classifica'], ['player', 'Giocatore'], ['compare', 'Confronto'], ['injuries', 'Infortuni']].map(([k, l]) => `<button role="tab" aria-selected="${state.view === k}" data-view="${k}">${l}</button>`).join('')}
+        ${state.view === 'player' ? `<div data-print-hide>${tiles()}</div>` : tiles()}
+        <div class="segmented" role="tablist" aria-label="Tipo di report" data-print-hide>
+          ${VIEWS.map(([k, l]) => `<button role="tab" aria-selected="${state.view === k}" data-view="${k}">${l}</button>`).join('')}
         </div>
         <div class="report-body">${body}</div>`;
       view.querySelectorAll('[data-f]').forEach(s => s.addEventListener('change', () => { state[s.dataset.f] = s.value; GC.refresh(); }));
@@ -236,6 +276,7 @@
     onAction(e) {
       if (e.target.closest('[data-csv]')) exportCSV();
       if (e.target.closest('[data-print]')) window.print();
+      const pdf = e.target.closest('[data-pdf]'); if (pdf) exportPDF(pdf);
     },
     stats, deltaHTML,
     showPlayer(id) { state.view = 'player'; state.playerId = id; GC.go('#/report'); GC.refresh(); }

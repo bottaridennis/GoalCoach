@@ -16,6 +16,9 @@ const samples = {
   injuries: { player_id: 'x', date: '2026-01-01' },
   evaluations: { player_id: 'x', test_id: 'x', date: '2026-01-01', value: 1 },
   ratings: { player_id: 'x', date: '2026-01-01' },
+  sessions: { team_id: 'x', date: '2026-01-01' },
+  wellness: { id: 'x:y', session_id: 'x', player_id: 'y', rpe: 5 },
+  player_links: { id: 'x', player_id: 'x', token: 'a'.repeat(43) },
 };
 let ok = true;
 for (const [t, row] of Object.entries(samples)) {
@@ -28,5 +31,11 @@ for (const [t, row] of Object.entries(samples)) {
   ok &&= pass;
   console.log(`${pass ? 'OK  ' : 'FAIL'} ${t.padEnd(12)} select=${rows} righe | insert: ${ins.error ? `rifiutato (${ins.error.code} ${ins.error.message})` : 'ACCETTATO'} | update=${upd.data?.length ?? 0} | delete=${del.data?.length ?? 0}`);
 }
+// Il modulo pubblico: un codice inesistente non deve dare dati né permettere di scrivere.
+const form = await sb.rpc('wellness_form', { p_token: 'b'.repeat(43) });
+const sub = await sb.rpc('wellness_submit', { p_token: 'b'.repeat(43), p_session: 'x', p_tqr: 14, p_rpe: 5 });
+const rpcOk = !form.error && form.data === null && !sub.error && sub.data === false;
+ok &&= rpcOk;
+console.log(`${rpcOk ? 'OK  ' : 'FAIL'} modulo giocatore con codice falso: dati=${JSON.stringify(form.data)} invio=${JSON.stringify(sub.data)}${form.error ? ' ' + form.error.message : ''}${sub.error ? ' ' + sub.error.message : ''}`);
 console.log(ok ? '\nTutte le tabelle sono protette.' : '\nATTENZIONE: qualche tabella non è protetta.');
 process.exit(ok ? 0 : 1);

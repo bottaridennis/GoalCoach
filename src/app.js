@@ -1,12 +1,14 @@
 /* Navigazione e ciclo di render. Rotte: #/pagina oppure #/pagina/parametro (es. #/player/<id>). */
 (function () {
   const GC = window.GC, U = GC.ui;
+  // [rotta, etichetta, icona, chiave di navigazione]. Impostazioni non compare nella barra in basso su mobile.
   const ROUTES = [
-    ['players', 'Giocatori', 'players'],
-    ['evaluations', 'Valutazioni', 'evaluations'],
-    ['injuries', 'Infortuni', 'injuries'],
-    ['report', 'Report', 'report'],
-    ['settings', 'Impostazioni', 'settings']
+    ['team', 'Squadra', 'home', 'team'],
+    ['players', 'Rosa', 'players', 'players'],
+    ['injuries', 'Infortuni', 'injuries', 'injuries'],
+    ['evaluations', 'Dati', 'report', 'data'],
+    ['wellness', 'RPE-TQR', 'evaluations', 'wellness'],
+    ['settings', 'Impostazioni', 'settings', 'settings']
   ];
   const navList = document.getElementById('nav-list');
   const view = document.getElementById('view');
@@ -14,8 +16,8 @@
   const actions = document.getElementById('page-actions');
   const topbar = document.querySelector('.topbar');
 
-  navList.innerHTML = ROUTES.map(([k, l, ic]) =>
-    `<li><a href="#/${k}" data-route="${k}">${U.icon(ic)}<span>${l}</span></a></li>`).join('');
+  navList.innerHTML = ROUTES.map(([k, l, ic, nav]) =>
+    `<li${k === 'settings' ? ' class="nav-secondary"' : ''}><a href="#/${k}" data-route="${nav}">${U.icon(ic)}<span>${l}</span></a></li>`).join('');
 
   const parse = () => {
     const [r, ...params] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
@@ -29,15 +31,18 @@
     let { r, params } = parse(), page = GC.pages[r];
     // Senza accesso non si mostra nulla dei dati: solo la pagina di login.
     const signedIn = GC.auth?.state === 'in';
-    document.body.classList.toggle('is-auth', !signedIn);
-    if (!signedIn) { r = 'login'; params = []; page = GC.pages.login; }
+    // Il modulo RPE-TQR del giocatore (#/r/<token>) è pubblico: non richiede l'accesso.
+    const isPublic = !!page?.public;
+    document.body.classList.toggle('is-auth', !signedIn || isPublic);
+    if (!signedIn && !isPublic) { r = 'login'; params = []; page = GC.pages.login; }
     else if (r === 'login') { history.replaceState(null, '', '#/home'); return render(); }
     // Ogni sezione lavora su una squadra: senza squadra scelta si torna alla homepage.
-    if (!page.noTeam && r !== 'settings' && !GC.store.team(GC.teamId)) {
+    if (!isPublic && !page.noTeam && r !== 'settings' && !GC.store.team(GC.teamId)) {
       history.replaceState(null, '', '#/home');
       return render();
     }
     GC.params = params;
+    U.applyClub();
     document.body.classList.toggle('is-home', r === 'home');
     const team = GC.store.team(GC.teamId);
     teamSwitch.hidden = !team || r === 'home';
@@ -50,7 +55,7 @@
     });
     const t = val(page.title);
     title.textContent = t;
-    document.title = `${t} · GoalCoach`;
+    document.title = `${t} · Monolith`;
     topbar.querySelector('.back-btn')?.remove();
     const back = val(page.back);
     if (back) topbar.insertAdjacentHTML('afterbegin',
@@ -60,6 +65,7 @@
     host.className = `page page-${r}`;
     view.replaceChildren(host);
     page.render(host, params);
+    GC.drafts?.restore(host);
     window.scrollTo(0, y);
     if (key !== lastKey) view.focus({ preventScroll: true });
     lastKey = key;

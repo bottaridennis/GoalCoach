@@ -134,6 +134,15 @@ export type Database = {
           },
         ]
       }
+      player_links: {
+        Row: { created_at: string; id: string; player_id: string; token: string; updated_at: string; user_id: string }
+        ComputedFields: never
+        Insert: { created_at?: string; id: string; player_id: string; token: string; updated_at?: string; user_id?: string }
+        Update: { created_at?: string; id?: string; player_id?: string; token?: string; updated_at?: string; user_id?: string }
+        Relationships: [
+          { foreignKeyName: "player_links_player_id_fkey"; columns: ["player_id"]; isOneToOne: true; referencedRelation: "players"; referencedColumns: ["id"] },
+        ]
+      }
       players: {
         Row: {
           data: NonNullable<Json>
@@ -221,8 +230,19 @@ export type Database = {
           },
         ]
       }
+      sessions: {
+        Row: { date: string; id: string; kind: string; minutes: number; notes: string | null; team_id: string; updated_at: string; user_id: string }
+        ComputedFields: never
+        Insert: { date: string; id?: string; kind?: string; minutes?: number; notes?: string | null; team_id: string; updated_at?: string; user_id?: string }
+        Update: { date?: string; id?: string; kind?: string; minutes?: number; notes?: string | null; team_id?: string; updated_at?: string; user_id?: string }
+        Relationships: [
+          { foreignKeyName: "sessions_team_id_fkey"; columns: ["team_id"]; isOneToOne: false; referencedRelation: "teams"; referencedColumns: ["id"] },
+        ]
+      }
       settings: {
         Row: {
+          anamnesis: NonNullable<Json>
+          club: NonNullable<Json>
           fields: NonNullable<Json>
           roles: string[]
           updated_at: string
@@ -230,12 +250,16 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          anamnesis?: NonNullable<Json>
+          club?: NonNullable<Json>
           fields?: NonNullable<Json>
           roles?: string[]
           updated_at?: string
           user_id?: string
         }
         Update: {
+          anamnesis?: NonNullable<Json>
+          club?: NonNullable<Json>
           fields?: NonNullable<Json>
           roles?: string[]
           updated_at?: string
@@ -248,6 +272,7 @@ export type Database = {
           category: string | null
           id: string
           name: string
+          photo: string | null
           position: number
           season: string | null
           staff: string | null
@@ -259,6 +284,7 @@ export type Database = {
           category?: string | null
           id?: string
           name: string
+          photo?: string | null
           position?: number
           season?: string | null
           staff?: string | null
@@ -269,6 +295,7 @@ export type Database = {
           category?: string | null
           id?: string
           name?: string
+          photo?: string | null
           position?: number
           season?: string | null
           staff?: string | null
@@ -326,12 +353,26 @@ export type Database = {
         }
         Relationships: []
       }
+      wellness: {
+        Row: { id: string; minutes: number | null; player_id: string; rpe: number | null; session_id: string; source: string; tqr: number | null; updated_at: string; user_id: string }
+        ComputedFields: never
+        Insert: { id: string; minutes?: number | null; player_id: string; rpe?: number | null; session_id: string; source?: string; tqr?: number | null; updated_at?: string; user_id?: string }
+        Update: { id?: string; minutes?: number | null; player_id?: string; rpe?: number | null; session_id?: string; source?: string; tqr?: number | null; updated_at?: string; user_id?: string }
+        Relationships: [
+          { foreignKeyName: "wellness_player_id_fkey"; columns: ["player_id"]; isOneToOne: false; referencedRelation: "players"; referencedColumns: ["id"] },
+          { foreignKeyName: "wellness_session_id_fkey"; columns: ["session_id"]; isOneToOne: false; referencedRelation: "sessions"; referencedColumns: ["id"] },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      wellness_form: { Args: { p_token: string }; Returns: Json }
+      wellness_submit: {
+        Args: { p_rpe: number; p_session: string; p_token: string; p_tqr: number }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never

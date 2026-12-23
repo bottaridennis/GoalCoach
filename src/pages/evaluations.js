@@ -168,11 +168,13 @@
   }
 
   GC.pages.evaluations = {
-    title: 'Valutazioni',
+    nav: 'data',
+    back: '#/team',
+    title: 'Dati giocatori',
     actions: '',
     render(view) {
       const modes = [['player', 'Test giocatore'], ['team', 'Test squadra'], ['rating', 'Tecnico-tattica']];
-      view.innerHTML = `<div class="segmented" role="tablist" aria-label="Tipo di valutazione">
+      view.innerHTML = `${U.dataTabs('evaluations')}<div class="segmented sub" role="tablist" aria-label="Tipo di valutazione">
           ${modes.map(([k, l]) => `<button role="tab" aria-selected="${state.mode === k}" data-mode="${k}">${l}</button>`).join('')}
         </div>
         <div data-body>${{ player: playerMode, team: teamMode, rating: ratingMode }[state.mode]()}</div>`;

@@ -1,5 +1,5 @@
 {
-  "name": "goalcoach",
+  "name": "monolith",
   "version": "0.1.0",
   "description": "Gestione squadre, giocatori, infortuni e valutazioni",
   "scripts": {
@@ -8,12 +8,15 @@
     "preview": "vite preview --port 3000",
     "lint": "eslint .",
     "check:rls": "node --env-file=.env scripts/check-rls.mjs",
-    "check:mapping": "node scripts/check-mapping.ts"
+    "check:mapping": "node scripts/check-mapping.ts",
+    "check:merge": "node scripts/check-merge.ts"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.0.0",
     "@fontsource/barlow-condensed": "^5.0.0",
-    "@supabase/supabase-js": "^2.120.1"
+    "@supabase/supabase-js": "^2.120.1",
+    "html2canvas-pro": "^2.6.9",
+    "jspdf": "^4.2.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

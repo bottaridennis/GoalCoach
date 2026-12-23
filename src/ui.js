@@ -17,6 +17,14 @@
     report: '<path d="M4 20V4M4 20h16"/><path d="M8 16l3.5-4 3 2.5L19 8"/>',
     settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    home: '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
+    grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+    list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+    file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+    paperclip: '<path d="M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    share: '<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
+    drag: '<circle cx="9" cy="6" r="1.2"/><circle cx="15" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/><circle cx="15" cy="18" r="1.2"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     up: '<path d="M6 15l6-6 6 6"/>',
@@ -118,13 +126,16 @@
     let input, wide = false;
     switch (f.type) {
       case 'photo': {
-        const has = !!val;
-        return `<div class="field span-2"><span class="field-label">${esc(f.label)}</span><div class="photo-edit">
+        const has = !!val, shape = f.shape || 'square';
+        const hint = { square: 'L\'immagine viene ritagliata al centro in formato quadrato e ridotta per occupare poco spazio.',
+          wide: 'L\'immagine viene ritagliata al centro in formato panoramico (16:9).',
+          logo: 'Il logo resta intero, con lo sfondo trasparente se il file lo ha (meglio PNG).' }[shape];
+        return `<div class="field span-2"><span class="field-label">${esc(f.label)}</span><div class="photo-edit photo-${shape}" data-shape="${shape}">
           <span class="photo-preview" data-photo-preview>${has ? `<img src="${esc(val)}" alt="Foto attuale">` : icon('camera')}</span>
           <input type="hidden" name="${esc(f.key)}" value="${esc(val)}">
           <span class="row-gap"><label class="btn btn-ghost">${icon('camera')}${has ? 'Cambia foto' : 'Carica foto'}<input type="file" accept="image/*" data-photo-input hidden></label>
           <button type="button" class="btn btn-danger-ghost" data-photo-remove${has ? '' : ' hidden'}>${icon('trash')}Rimuovi</button></span>
-          <small class="hint">L'immagine viene ritagliata al centro in formato quadrato e ridotta per occupare poco spazio.</small>
+          <small class="hint">${hint}</small>
         </div></div>`;
       }
       case 'textarea': wide = true; input = `<textarea ${nm} rows="3">${esc(val)}</textarea>`; break;
@@ -180,15 +191,24 @@
   const statusBadge = (st, short = false) => st ? `<span class="target target-${st}" title="${STATUS[st][1]}"><b aria-hidden="true">${STATUS[st][0]}</b>${short ? `<span class="sr-only">${STATUS[st][1]}</span>` : STATUS[st][1]}</span>` : '';
 
   /* ---------- Foto giocatore ---------- */
-  // Ritaglio quadrato centrale, 320 px, JPEG: ~20–40 KB per foto in memoria locale.
-  function resizePhoto(file, size = 320) {
+  // square: ritaglio quadrato 320 px (foto giocatore). wide: ritaglio 16:9, 960 px (foto squadra).
+  // logo: immagine intera entro 256 px, PNG per conservare la trasparenza. Tutte restano piccole (decine di KB).
+  function resizePhoto(file, shape = 'square') {
     return new Promise((resolve, reject) => {
       const img = new Image(), url = URL.createObjectURL(file);
       img.onload = () => {
-        const s = Math.min(img.naturalWidth, img.naturalHeight);
-        const c = document.createElement('canvas'); c.width = c.height = size;
-        c.getContext('2d').drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, size, size);
-        URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.82));
+        const W = img.naturalWidth, H = img.naturalHeight, c = document.createElement('canvas'), ctx = c.getContext('2d');
+        if (shape === 'logo') {
+          const k = Math.min(1, 256 / Math.max(W, H));
+          c.width = Math.round(W * k); c.height = Math.round(H * k);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url); return resolve(c.toDataURL('image/png'));
+        }
+        const ratio = shape === 'wide' ? 16 / 9 : 1;
+        const sw = Math.min(W, H * ratio), sh = sw / ratio;
+        c.width = shape === 'wide' ? 960 : 320; c.height = Math.round(c.width / ratio);
+        ctx.drawImage(img, (W - sw) / 2, (H - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', shape === 'wide' ? 0.8 : 0.82));
       };
       img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Immagine non leggibile')); };
       img.src = url;
@@ -198,7 +218,7 @@
     const inp = e.target.closest?.('[data-photo-input]'); if (!inp || !inp.files[0]) return;
     const box = inp.closest('.photo-edit');
     try {
-      const data = await resizePhoto(inp.files[0]);
+      const data = await resizePhoto(inp.files[0], box.dataset.shape);
       box.querySelector('input[type=hidden]').value = data;
       box.querySelector('[data-photo-preview]').innerHTML = `<img src="${data}" alt="Nuova foto">`;
       box.querySelector('[data-photo-remove]').hidden = false;
@@ -221,7 +241,78 @@
     return `<span class="jersey ${size}">${num}</span>`;
   }
 
+  /* ---------- Riordino con trascinamento ----------
+   * Si trascina dalla maniglia ([data-drag]) con mouse, dito o penna; con la tastiera, frecce su e giù sulla maniglia.
+   * onMove(da, a) riceve gli indici e salva il nuovo ordine; la lista viene poi ridisegnata. */
+  const dragHandle = name => `<button type="button" class="icon-btn drag-handle" data-drag aria-label="Sposta ${esc(name)}: trascina, oppure usa le frecce su e giù" title="Trascina per spostare">${icon('drag')}</button>`;
+  function sortable(list, onMove) {
+    if (!list) return;
+    const key = list.dataset.sort;
+    const refocus = j => setTimeout(() => document.querySelector(`[data-sort="${key}"]`)?.children[j]?.querySelector('[data-drag]')?.focus());
+    list.addEventListener('keydown', e => {
+      const h = e.target.closest('[data-drag]'); if (!h || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+      e.preventDefault();
+      const items = [...list.children], i = items.indexOf(h.closest('li')), j = i + (e.key === 'ArrowUp' ? -1 : 1);
+      if (j < 0 || j >= items.length) return;
+      onMove(i, j); refocus(j);
+    });
+    list.addEventListener('pointerdown', e => {
+      const h = e.target.closest('[data-drag]'); if (!h || e.button > 0) return;
+      e.preventDefault();
+      const li = h.closest('li'), items = [...list.children], from = items.indexOf(li);
+      const mids = items.map(x => { const r = x.getBoundingClientRect(); return r.top + scrollY + r.height / 2; });
+      const step = items.length > 1 ? mids[1] - mids[0] : li.offsetHeight;
+      const startY = e.pageY; let to = from;
+      li.classList.add('dragging'); list.classList.add('is-sorting');
+      h.setPointerCapture(e.pointerId);
+      const onMoveEv = ev => {
+        const dy = ev.pageY - startY;
+        li.style.transform = `translateY(${dy}px)`;
+        const y = mids[from] + dy;
+        to = mids.filter((m, k) => k !== from && m < y).length;
+        items.forEach((x, k) => {
+          if (x === li) return;
+          const shift = from < to && k > from && k <= to ? -step : from > to && k >= to && k < from ? step : 0;
+          x.style.transform = shift ? `translateY(${shift}px)` : '';
+        });
+        if (ev.clientY < 70) scrollBy(0, -10); else if (ev.clientY > innerHeight - 90) scrollBy(0, 10);
+      };
+      const end = () => {
+        h.removeEventListener('pointermove', onMoveEv); h.removeEventListener('pointerup', end); h.removeEventListener('pointercancel', end);
+        items.forEach(x => { x.style.transform = ''; }); li.classList.remove('dragging'); list.classList.remove('is-sorting');
+        if (to !== from) onMove(from, to);
+      };
+      h.addEventListener('pointermove', onMoveEv); h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+    });
+  }
+  // Sposta un elemento dell'array dalla posizione i alla j.
+  const moveItem = (arr, i, j) => { const [x] = arr.splice(i, 1); arr.splice(j, 0, x); };
+
+  /* ---------- Dati giocatori: valutazioni e report ---------- */
+  const dataTabs = cur => `<nav class="data-tabs" aria-label="Dati giocatori" data-print-hide>
+    <a href="#/evaluations"${cur === 'evaluations' ? ' aria-current="page"' : ''}>📝 Inserisci dati</a>
+    <a href="#/report"${cur === 'report' ? ' aria-current="page"' : ''}>📊 Report</a></nav>`;
+
+  /* ---------- Reparti (ordine della rosa) ---------- */
+  const REPARTI = [['🧤', 'Portieri'], ['🛡️', 'Difensori'], ['⚙️', 'Centrocampisti'], ['⚡', 'Attaccanti'], ['👤', 'Altri ruoli']];
+
+  /* ---------- Colore della società ---------- */
+  // Il colore scelto colora fasce e bordi; il testo sopra usa bianco o inchiostro, quello che si legge meglio.
+  function luminance(hex) {
+    const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(hex || ''); if (!m) return null;
+    const [r, g, b] = m.slice(1).map(x => { const c = parseInt(x, 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  function applyClub() {
+    const color = GC.store?.data.club?.color, L = luminance(color);
+    const root = document.documentElement.style;
+    if (L == null) { root.removeProperty('--club'); root.removeProperty('--club-ink'); return; }
+    root.setProperty('--club', color);
+    // Contrasto con il bianco (1.05 / (L + 0.05)) contro quello con l'inchiostro #14213D (luminanza 0.0158).
+    root.setProperty('--club-ink', 1.05 / (L + 0.05) >= (L + 0.05) / 0.0658 ? '#ffffff' : '#14213D');
+  }
+
   const empty = (title, text, action = '') => `<div class="empty"><h2>${esc(title)}</h2><p>${esc(text)}</p>${action}</div>`;
 
-  GC.ui = { avatar, statusBadge, esc, today, fmtDate, fmtNum, daysBetween, icon, toast, openSheet, confirm, options, playerOptions, fieldHTML, formHTML, readForm, validate, download, empty };
+  GC.ui = { dataTabs, dragHandle, sortable, moveItem, REPARTI, applyClub, resizePhoto, avatar, statusBadge, esc, today, fmtDate, fmtNum, daysBetween, icon, toast, openSheet, confirm, options, playerOptions, fieldHTML, formHTML, readForm, validate, download, empty };
 })();

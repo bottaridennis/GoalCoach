@@ -55,7 +55,7 @@
     title: 'Accedi',
     render(view) {
       view.innerHTML = `<div class="login">
-        <div class="brand home-brand"><span class="brand-mark" aria-hidden="true"></span><span>GoalCoach</span></div>
+        <div class="brand home-brand"><span class="brand-mark" aria-hidden="true"></span><span>Monolith</span></div>
         ${body()}
       </div>`;
       view.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {

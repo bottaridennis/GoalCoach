@@ -1,12 +1,11 @@
 (function () {
   const GC = window.GC, S = GC.store, U = GC.ui, { esc, icon } = U;
-  const state = { tab: 'fields', page: 'players' };
+  const state = { tab: 'club', page: 'players' };
   const PAGES = { players: 'Giocatori', injuries: 'Infortuni', evaluations: 'Valutazioni' };
   const TYPES = { text: 'Testo breve', textarea: 'Testo lungo', number: 'Numero', date: 'Data', select: 'Elenco a scelta', checkbox: 'Sì / No' };
   const SYS_TYPES = { team: 'Squadra', player: 'Giocatore', test: 'Test', roles: 'Ruoli', photo: 'Immagine' };
   const BETTER = { higher: 'Maggiore è meglio', lower: 'Minore è meglio', none: 'Nessun ordine (es. peso)' };
 
-  const move = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; S.save(); };
 
   /* ---------- Campi ---------- */
   function openField(page, field) {
@@ -55,17 +54,14 @@
       <div class="segmented sub" role="tablist" aria-label="Pagina">
         ${Object.entries(PAGES).map(([k, l]) => `<button role="tab" aria-selected="${state.page === k}" data-page="${k}">${l}</button>`).join('')}
       </div>
-      <ul class="set-list">${list.map((f, i) => `<li>
+      <ul class="set-list" data-sort="fields">${list.map((f, i) => `<li>
+        ${U.dragHandle(f.label)}
         <label class="switch" title="${f.locked ? 'Campo obbligatorio' : 'Mostra o nascondi'}">
           <input type="checkbox" data-toggle="${i}"${f.enabled ? ' checked' : ''}${f.locked ? ' disabled' : ''} aria-label="Attiva ${esc(f.label)}"><span></span></label>
         <button class="set-main" data-edit="${i}">
           <span class="set-title">${esc(f.label)}${f.locked ? ` <span class="lock" title="Campo obbligatorio">${icon('lock')}</span>` : ''}</span>
           <span class="set-sub">${esc(TYPES[f.type] || SYS_TYPES[f.type])}${f.builtin ? '' : ', personalizzato'}${f.type === 'select' ? `: ${esc((f.options || []).join(', '))}` : ''}</span>
-        </button>
-        <span class="reorder">
-          <button class="icon-btn" data-up="${i}" aria-label="Sposta su"${i ? '' : ' disabled'}>${icon('up')}</button>
-          <button class="icon-btn" data-down="${i}" aria-label="Sposta giù"${i < list.length - 1 ? '' : ' disabled'}>${icon('down')}</button>
-        </span></li>`).join('')}
+        </button></li>`).join('')}
       </ul>
       <button class="btn btn-ghost" data-add-field>${icon('plus')}Aggiungi campo a ${PAGES[state.page]}</button>`;
   }
@@ -160,14 +156,11 @@
   function testsTab() {
     const list = S.data.tests;
     return `<p class="muted intro">I test compaiono nella pagina Valutazioni, ciascuno con unità di misura, numero di prove e obiettivi.</p>
-      ${list.length ? `<ul class="set-list">${list.map((t, i) => `<li>
+      ${list.length ? `<ul class="set-list" data-sort="tests">${list.map(t => `<li>
+        ${U.dragHandle(t.name)}
         <span class="unit-pill">${esc(t.unit)}</span>
         <a class="set-main" href="#/settings/test/${t.id}"><span class="set-title">${esc(t.name)}</span>
-          <span class="set-sub">${esc([t.category, BETTER[t.better], (t.trials || 1) > 1 ? `${t.trials} prove` : '', t.targets?.length ? `${t.targets.length} ${t.targets.length === 1 ? 'obiettivo' : 'obiettivi'}` : ''].filter(Boolean).join(', '))}</span></a>
-        <span class="reorder">
-          <button class="icon-btn" data-tup="${i}" aria-label="Sposta su"${i ? '' : ' disabled'}>${icon('up')}</button>
-          <button class="icon-btn" data-tdown="${i}" aria-label="Sposta giù"${i < list.length - 1 ? '' : ' disabled'}>${icon('down')}</button>
-        </span></li>`).join('')}</ul>` : U.empty('Nessun test', 'Crea il primo test di valutazione.')}
+          <span class="set-sub">${esc([t.category, BETTER[t.better], (t.trials || 1) > 1 ? `${t.trials} prove` : '', t.targets?.length ? `${t.targets.length} ${t.targets.length === 1 ? 'obiettivo' : 'obiettivi'}` : ''].filter(Boolean).join(', '))}</span></a></li>`).join('')}</ul>` : U.empty('Nessun test', 'Crea il primo test di valutazione.')}
       <a class="btn btn-primary" href="#/settings/test/new">${icon('plus')}Nuovo test</a>`;
   }
 
@@ -181,12 +174,11 @@
         <datalist id="crit-groups">${groups.map(g => `<option value="${esc(g)}">`).join('')}</datalist>
         <button class="btn btn-primary" type="submit">${icon('plus')}Aggiungi</button>
       </form>
-      <ul class="set-list">${list.map((c, i) => `<li class="crit-row">
+      <ul class="set-list" data-sort="criteria">${list.map((c, i) => `<li class="crit-row">
+        ${U.dragHandle(c.name)}
         <input class="crit-name" data-crit-name="${i}" value="${esc(c.name)}" aria-label="Nome voce">
         <input class="crit-group" data-crit-group="${i}" value="${esc(c.group)}" list="crit-groups" aria-label="Gruppo di ${esc(c.name)}">
         <span class="reorder">
-          <button class="icon-btn" data-cup="${i}" aria-label="Sposta su"${i ? '' : ' disabled'}>${icon('up')}</button>
-          <button class="icon-btn" data-cdown="${i}" aria-label="Sposta giù"${i < list.length - 1 ? '' : ' disabled'}>${icon('down')}</button>
           <button class="icon-btn danger" data-cdel="${i}" aria-label="Elimina ${esc(c.name)}">${icon('trash')}</button>
         </span></li>`).join('')}</ul>`;
   }
@@ -202,11 +194,12 @@
         <div class="field"><label for="tm_cat">Categoria</label><input id="tm_cat" name="category" value="${esc(t.category)}" autocomplete="off"></div>
         <div class="field"><label for="tm_season">Stagione</label><input id="tm_season" name="season" value="${esc(t.season)}" placeholder="2026/27" autocomplete="off"></div>
         <div class="field span-2"><label for="tm_staff">Staff</label><textarea id="tm_staff" name="staff" rows="2" placeholder="Allenatore, preparatore, fisioterapista…">${esc(t.staff)}</textarea></div>
+        ${U.fieldHTML({ key: 'photo', label: 'Foto della squadra', type: 'photo', shape: 'wide' }, t.photo)}
       </div>`,
       submitLabel: isNew ? 'Crea squadra' : 'Salva squadra',
       onSubmit(form) {
         const E = form.elements;
-        const o = { name: E.name.value.trim(), category: E.category.value.trim(), season: E.season.value.trim(), staff: E.staff.value.trim() };
+        const o = { name: E.name.value.trim(), category: E.category.value.trim(), season: E.season.value.trim(), staff: E.staff.value.trim(), photo: E.photo.value };
         if (!o.name) return 'Inserisci il nome della squadra.';
         S.upsert('teams', { ...t, ...o }); U.toast(isNew ? 'Squadra creata' : 'Squadra salvata');
       },
@@ -223,24 +216,83 @@
   }
 
   function teamsTab() {
-    return `<ul class="set-list">${S.data.teams.map(t => {
+    return `<p class="muted intro">Trascina per cambiare l'ordine delle squadre nella pagina iniziale.</p>
+      <ul class="set-list" data-sort="teams">${S.data.teams.map(t => {
       const n = S.data.players.filter(p => p.teamId === t.id).length;
-      return `<li><span class="unit-pill">${n}</span><button class="set-main" data-team="${t.id}"><span class="set-title">${esc(t.name)}</span>
+      return `<li>${U.dragHandle(t.name)}${t.photo ? `<img class="set-thumb" src="${esc(t.photo)}" alt="">` : `<span class="unit-pill">${n}</span>`}<button class="set-main" data-team="${t.id}"><span class="set-title">${esc(t.name)}</span>
         <span class="set-sub">${esc([t.category, t.season].filter(Boolean).join(', ') || 'Nessun dettaglio')}, ${n} ${n === 1 ? 'giocatore' : 'giocatori'}</span></button></li>`;
     }).join('')}</ul>
       <button class="btn btn-primary" data-add-team>${icon('plus')}Nuova squadra</button>`;
   }
 
+  /* ---------- Società ---------- */
+  const SWATCHES = ['#1F6F4A', '#14213D', '#1E5AA8', '#B3302A', '#7A1F2B', '#6B2D8C', '#E0A000', '#111111'];
+  function clubTab() {
+    const c = S.data.club || {};
+    return `<p class="muted intro">Nome, logo e colore della società compaiono nella pagina iniziale e nella pagina di ogni squadra.</p>
+      <form id="club-form" class="profile-card club-form" novalidate>
+        <div class="form-grid">
+          <div class="field span-2"><label for="club_name">Nome della società</label><input id="club_name" name="name" value="${esc(c.name)}" placeholder="Es. ASD Polisportiva" autocomplete="organization"></div>
+          ${U.fieldHTML({ key: 'logo', label: 'Logo', type: 'photo', shape: 'logo' }, c.logo)}
+          <div class="field span-2"><label for="club_color">Colore della società</label>
+            <div class="color-pick"><input type="color" id="club_color" name="color" value="${esc(c.color || '#1F6F4A')}">
+              <span class="swatches">${SWATCHES.map(x => `<button type="button" class="swatch" data-swatch="${x}" style="background:${x}" aria-label="Usa il colore ${x}"></button>`).join('')}</span></div>
+            <small class="hint">Colora la fascia in alto nella pagina iniziale e nella pagina della squadra.</small></div>
+        </div>
+        <div class="edit-bar"><span class="grow"></span><button type="submit" class="btn btn-primary">${icon('check')}Salva società</button></div>
+      </form>`;
+  }
+
+  /* ---------- Anamnesi ---------- */
+  function openQuestion(q) {
+    const isNew = !q; q = q || { type: 'choice', options: [] };
+    U.openSheet({
+      title: isNew ? 'Nuova domanda' : 'Modifica domanda',
+      body: `<div class="form-grid">
+        <div class="field span-2"><label for="q_text">Domanda <span class="req">*</span></label><textarea id="q_text" name="text" rows="2">${esc(q.text)}</textarea></div>
+        <div class="field span-2"><label for="q_type">Tipo di risposta</label><select id="q_type" name="type">${U.options([['choice', 'Scelta tra più risposte'], ['text', 'Testo libero']], q.type, null)}</select></div>
+        <div class="field span-2" data-opts${q.type === 'choice' ? '' : ' hidden'}><label for="q_opts">Risposte possibili, una per riga</label><textarea id="q_opts" name="options" rows="5">${esc((q.options || []).join('\n'))}</textarea></div>
+      </div>`,
+      submitLabel: isNew ? 'Aggiungi domanda' : 'Salva domanda',
+      onMount(form) { form.elements.type.addEventListener('change', e => { form.querySelector('[data-opts]').hidden = e.target.value !== 'choice'; }); },
+      onSubmit(form) {
+        const E = form.elements, text = E.text.value.trim(), type = E.type.value;
+        const options = E.options.value.split('\n').map(x => x.trim()).filter(Boolean);
+        if (!text) return 'Scrivi la domanda.';
+        if (type === 'choice' && options.length < 2) return 'Inserisci almeno due risposte possibili.';
+        const o = { ...q, id: q.id || S.uid(), text, type, options: type === 'choice' ? options : [] };
+        const list = S.data.anamnesis;
+        if (isNew) list.push(o); else list[list.indexOf(q)] = o;
+        S.save(); U.toast(isNew ? 'Domanda aggiunta' : 'Domanda salvata');
+      },
+      danger: isNew ? null : {
+        label: 'Elimina domanda', async onClick() {
+          const ok = await U.confirm('Eliminare la domanda? Le risposte già date non saranno più mostrate.');
+          if (ok) { S.data.anamnesis = S.data.anamnesis.filter(x => x !== q); S.save(); U.toast('Domanda eliminata'); }
+          return ok;
+        }
+      }
+    });
+  }
+  function anamnesisTab() {
+    const list = S.data.anamnesis;
+    return `<p class="muted intro">Le domande dell'anamnesi sportiva compaiono nella scheda di ogni giocatore. Trascina per cambiarne l'ordine.</p>
+      ${list.length ? `<ul class="set-list" data-sort="anamnesis">${list.map((q, i) => `<li>${U.dragHandle(q.text)}
+        <button class="set-main" data-q="${i}"><span class="set-title">${esc(q.text)}</span>
+          <span class="set-sub">${q.type === 'choice' ? 'Scelta: ' + esc(q.options.join(', ')) : 'Testo libero'}</span></button></li>`).join('')}</ul>`
+        : U.empty('Nessuna domanda', 'Aggiungi le domande da fare ai giocatori a inizio stagione.')}
+      <button class="btn btn-primary" data-add-q>${icon('plus')}Nuova domanda</button>`;
+  }
+
   /* ---------- Ruoli ---------- */
   function rolesTab() {
     const list = S.data.roles;
-    return `<p class="muted intro">Ruoli disponibili nella scheda giocatore. Rinominare o eliminare un ruolo non modifica i giocatori a cui è già assegnato.</p>
+    return `<p class="muted intro">Ruoli disponibili nella scheda giocatore. L'ordine qui decide l'ordine nella rosa, dentro ogni reparto (portieri, difensori, centrocampisti, attaccanti). Eliminare un ruolo non modifica i giocatori a cui è già assegnato.</p>
       <form class="add-inline" data-add-role><input name="role" placeholder="Nuovo ruolo, es. Regista" aria-label="Nuovo ruolo" autocomplete="off"><button class="btn btn-primary" type="submit">${icon('plus')}Aggiungi</button></form>
-      <ul class="set-list">${list.map((r, i) => `<li>
+      <ul class="set-list" data-sort="roles">${list.map((r, i) => `<li>
+        ${U.dragHandle(r)}
         <span class="set-main static"><span class="set-title">${esc(r)}</span></span>
         <span class="reorder">
-          <button class="icon-btn" data-rup="${i}" aria-label="Sposta su"${i ? '' : ' disabled'}>${icon('up')}</button>
-          <button class="icon-btn" data-rdown="${i}" aria-label="Sposta giù"${i < list.length - 1 ? '' : ' disabled'}>${icon('down')}</button>
           <button class="icon-btn danger" data-rdel="${i}" aria-label="Elimina ${esc(r)}">${icon('trash')}</button>
         </span></li>`).join('')}</ul>`;
   }
@@ -288,18 +340,36 @@
 
   GC.pages.settings = {
     openTeam: (...a) => openTeam(...a),
-    back: ([sub]) => sub === 'test' ? '#/settings' : GC.store.team(GC.teamId) ? null : '#/home',
+    back: ([sub]) => sub === 'test' ? '#/settings' : GC.store.team(GC.teamId) ? '#/team' : '#/home',
     title: ([sub, id]) => sub === 'test' ? (id === 'new' ? 'Nuovo test' : 'Modifica test') : 'Impostazioni',
     actions: ([sub]) => sub === 'test' ? `<button type="submit" form="test-form" class="btn btn-primary">${icon('check')}<span class="hide-xs">Salva</span></button>` : '',
     render(view, [sub, id] = []) {
       if (sub === 'test') return renderTestEditor(view, id);
-      const tabs = [['fields', 'Campi'], ['tests', 'Test'], ['criteria', 'Criteri'], ['teams', 'Squadre'], ['roles', 'Ruoli'], ['data', 'Backup']];
-      const body = { fields: fieldsTab, tests: testsTab, criteria: criteriaTab, teams: teamsTab, roles: rolesTab, data: dataTab }[state.tab]();
+      const TABS = { club: ['🏟️ Società', clubTab], teams: ['Squadre', teamsTab], fields: ['Campi', fieldsTab], anamnesis: ['📋 Anamnesi', anamnesisTab],
+        tests: ['Test', testsTab], criteria: ['Criteri', criteriaTab], roles: ['Ruoli', rolesTab], data: ['Account e backup', dataTab] };
+      // #/settings/club apre direttamente una scheda.
+      if (sub && TABS[sub]) { state.tab = sub; history.replaceState(null, '', '#/settings'); }
+      const tabs = Object.entries(TABS).map(([k, [l]]) => [k, l]);
+      const body = TABS[state.tab][1]();
       view.innerHTML = `<div class="segmented scroll" role="tablist" aria-label="Sezione">
         ${tabs.map(([k, l]) => `<button role="tab" aria-selected="${state.tab === k}" data-tab="${k}">${l}</button>`).join('')}</div>
         <div class="settings-body">${body}</div>`;
 
+      const bindSort = (k, arr) => U.sortable(view.querySelector(`[data-sort="${k}"]`), (i, j) => { U.moveItem(arr(), i, j); S.save(); });
+      bindSort('fields', () => S.data.fields[state.page]);
+      bindSort('tests', () => S.data.tests);
+      bindSort('criteria', () => S.data.criteria);
+      bindSort('roles', () => S.data.roles);
+      bindSort('teams', () => S.data.teams);
+      bindSort('anamnesis', () => S.data.anamnesis);
+
       view.addEventListener('submit', async e => {
+        if (e.target.id === 'club-form') {
+          e.preventDefault();
+          const E = e.target.elements;
+          S.data.club = { name: E.name.value.trim(), color: E.color.value, logo: E.logo.value };
+          S.save(); return U.toast('Società salvata');
+        }
         if (e.target.id !== 'pw-form') return;
         e.preventDefault();
         const { password, confirm } = e.target.elements;
@@ -323,21 +393,16 @@
         if (ds.page) { state.page = ds.page; return GC.refresh(); }
         if (ds.edit) return openField(state.page, F[+ds.edit]);
         if ('addField' in ds) return openField(state.page);
-        if (ds.up) return move(F, +ds.up, -1);
-        if (ds.down) return move(F, +ds.down, 1);
+        if (ds.swatch) { const c = view.querySelector('#club_color'); c.value = ds.swatch; c.dispatchEvent(new Event('input', { bubbles: true })); return; }
+        if (ds.q) return openQuestion(S.data.anamnesis[+ds.q]);
+        if ('addQ' in ds) return openQuestion();
         const C = S.data.criteria;
-        if (ds.cup) return move(C, +ds.cup, -1);
-        if (ds.cdown) return move(C, +ds.cdown, 1);
         if (ds.cdel) {
           if (!await U.confirm(`Eliminare la voce "${C[+ds.cdel].name}"? I voti già dati per questa voce non saranno più mostrati.`)) return;
           C.splice(+ds.cdel, 1); S.save(); return U.toast('Voce eliminata');
         }
-        if (ds.tup) return move(S.data.tests, +ds.tup, -1);
-        if (ds.tdown) return move(S.data.tests, +ds.tdown, 1);
         if (ds.team) return openTeam(S.team(ds.team));
         if ('addTeam' in ds) return openTeam();
-        if (ds.rup) return move(S.data.roles, +ds.rup, -1);
-        if (ds.rdown) return move(S.data.roles, +ds.rdown, 1);
         if (ds.rdel) { S.data.roles.splice(+ds.rdel, 1); S.save(); return U.toast('Ruolo eliminato'); }
         if ('pwOpen' in ds) { state.pwOpen = !state.pwOpen; state.pwError = ''; GC.refresh(); if (state.pwOpen) view.querySelector('#pw-new')?.focus(); return; }
         if ('pwCancel' in ds) { state.pwOpen = false; state.pwError = ''; return GC.refresh(); }
@@ -346,7 +411,7 @@
           await GC.sync.signOut(); return;
         }
         if ('sync' in ds) { if (await GC.sync.flush()) U.toast('Modifiche salvate online'); return; }
-        if ('export' in ds) { U.download(`goalcoach_backup_${U.today()}.json`, JSON.stringify(S.data, null, 2), 'application/json'); return U.toast('Backup esportato'); }
+        if ('export' in ds) { U.download(`monolith_backup_${U.today()}.json`, JSON.stringify(S.data, null, 2), 'application/json'); return U.toast('Backup esportato'); }
         if ('demo' in ds) { S.loadDemo(); return U.toast('Dati di esempio caricati'); }
         if ('reset' in ds) {
           if (await U.confirm('Cancellare tutti i dati? Squadre, giocatori, infortuni, valutazioni e impostazioni torneranno ai valori iniziali. Esporta prima un backup se vuoi conservarli.', 'Cancella tutto')) { S.reset(); U.toast('Dati cancellati'); }
@@ -379,7 +444,7 @@
           const d = JSON.parse(await file.text());
           if (!d || !Array.isArray(d.players) || !d.fields) throw new Error('formato');
           if (await U.confirm(`Importare il backup "${file.name}"? I dati attuali verranno sostituiti.`, 'Importa')) { S.replace(d); U.toast('Backup importato'); }
-        } catch { U.toast('File non valido: seleziona un backup esportato da GoalCoach'); }
+        } catch { U.toast('File non valido: seleziona un backup esportato da Monolith'); }
         e.target.value = '';
       });
     }

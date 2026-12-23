@@ -38,7 +38,7 @@
     const hits = pts.map(p => `<circle class="hit" cx="${p.x}" cy="${p.y}" r="16" tabindex="0"
       data-tip="${esc(fmtDate(p.date))}: ${esc(fmtNum(p.value, dec))} ${esc(test.unit)}"
       aria-label="${esc(fmtDate(p.date))}, ${esc(fmtNum(p.value, dec))} ${esc(test.unit)}"/>`).join('');
-    const lastLbl = `<text class="direct" x="${Math.min(last.x, W - R)}" y="${last.y - 12}" text-anchor="end">${fmtNum(last.value, dec)} ${esc(test.unit)}</text>`;
+    const lastLbl = `<text class="direct" x="${Math.min(last.x, W - R)}" y="${last.y < T + 16 ? last.y + 20 : last.y - 12}" text-anchor="end">${fmtNum(last.value, dec)} ${esc(test.unit)}</text>`;
 
     return `<div class="chart" data-chart>
       <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Andamento ${esc(test.name)}">
@@ -83,14 +83,16 @@
    * quindi l'identità non è mai affidata al solo colore. */
   const PIE = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac'];
   const PIE_OTHER = '#c3c9d4';
-  function pie(entries, { unit = '', unitOne = unit, total: totalLabel = 'totale' } = {}) {
-    let e = entries.filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  // colors: colori fissi per voce (es. disponibili/infortunati), al posto della sequenza categorica.
+  function pie(entries, { unit = '', unitOne = unit, total: totalLabel = 'totale', colors = null, keepOrder = false } = {}) {
+    let e = entries.filter(([, v]) => v > 0);
+    if (!keepOrder) e.sort((a, b) => b[1] - a[1]);
     if (e.length > PIE.length) {
       const keep = PIE.length - 1, tail = e.slice(keep);
       e = [...e.slice(0, keep), [`Altre (${tail.length})`, tail.reduce((a, [, v]) => a + v, 0), true, tail.map(([k, v]) => `${k} ${v}`).join(', ')]];
     }
     const sum = e.reduce((a, [, v]) => a + v, 0);
-    const color = (i, other) => other ? PIE_OTHER : PIE[i];
+    const color = (i, other) => other ? PIE_OTHER : colors ? colors[e[i][0]] : PIE[i];
     const pct = v => fmtNum(v / sum * 100, 0) + '%';
     const lbl = v => `${v} ${v === 1 ? unitOne : unit}`.trim();
     const S = 220, C = S / 2, R = 104, r = 66;
@@ -118,6 +120,31 @@
     </div>`;
   }
 
+  /* Andamento mensile, una serie: conteggi interi per mese (es. nuovi infortuni da agosto a maggio).
+   * Linea 2px, punti 8px, valore sull'ultimo mese e sul picco; tooltip su ogni mese. */
+  // full: etichette mostrate per intero (es. date), una sì e una no sugli schermi stretti.
+  function monthLine(labels, values, { unit = '', unitOne = unit, name = '', full = false } = {}) {
+    const narrow = window.innerWidth < 640;
+    const W = narrow ? 340 : 560, H = 200, L = 30, R = 14, T = 18, B = 28;
+    const max = Math.max(2, ...values), ticks = niceTicks(0, max, Math.min(4, max)).filter(t => Number.isInteger(t));
+    const y1 = ticks[ticks.length - 1];
+    const sx = i => L + (labels.length === 1 ? 0.5 : i / (labels.length - 1)) * (W - L - R);
+    const sy = v => T + (1 - v / y1) * (H - T - B);
+    const lbl = v => `${v} ${v === 1 ? unitOne : unit}`.trim();
+    const grid = ticks.map(t => `<line class="grid" x1="${L}" x2="${W - R}" y1="${sy(t)}" y2="${sy(t)}"/><text class="tick" x="${L - 8}" y="${sy(t)}" text-anchor="end" dominant-baseline="middle">${t}</text>`).join('');
+    const xl = labels.map((m, i) => `<text class="tick" x="${sx(i)}" y="${H - 8}" text-anchor="middle">${full ? (narrow && i % 2 ? '' : esc(m)) : esc(narrow ? m.slice(0, 1) : m.slice(0, 3))}</text>`).join('');
+    const known = values.map((v, i) => v == null ? null : [sx(i), sy(v), v, i]).filter(Boolean);
+    const path = known.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('');
+    const peak = known.reduce((a, p) => (p[2] > (a?.[2] ?? -1) ? p : a), null), last = known[known.length - 1];
+    const direct = [...new Set([peak, last])].filter(p => p && p[2] > 0)
+      .map(p => `<text class="direct" x="${p[0]}" y="${p[1] - 10}" text-anchor="middle">${p[2]}</text>`).join('');
+    const dots = known.map(p => `<circle class="dot" cx="${p[0]}" cy="${p[1]}" r="4"/>`).join('');
+    const hits = known.map(p => `<rect class="hit" x="${p[0] - (W - L - R) / labels.length / 2}" y="${T}" width="${(W - L - R) / labels.length}" height="${H - T - B}" tabindex="0"
+      data-tip="${esc(labels[p[3]])}: ${esc(lbl(p[2]))}" aria-label="${esc(labels[p[3]])}: ${esc(lbl(p[2]))}"/>`).join('');
+    return `<div class="chart" data-chart><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(name)}: ${labels.map((m, i) => `${m} ${values[i] ?? 'n.d.'}`).join(', ')}">
+      ${grid}${xl}<path class="line" d="${path}"/>${dots}${direct}${hits}</svg><div class="chart-tip" hidden></div></div>`;
+  }
+
   // Delegazione eventi tooltip: una sola volta per documento.
   function bindTips(root) {
     const show = el => {
@@ -135,5 +162,5 @@
     root.addEventListener('focusout', e => { if (e.target.matches?.('.hit')) hide(e.target); });
   }
 
-  GC.chart = { lineChart, radar, pie, bindTips, SERIES };
+  GC.chart = { lineChart, radar, pie, bindTips, SERIES, monthLine };
 })();
